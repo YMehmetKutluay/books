@@ -1,0 +1,28 @@
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.python-version
+
+# Local Excel data files (end-user reading logs must never be committed)
+*.xlsx
+*.xls
+
+# Streamlit secrets (Google OAuth client credentials live in secrets management)
+.streamlit/secrets.toml
+
+# Common editor / OS noise
+.DS_Store
+.idea/
+.vscode/
+*.egg-info/
+.pytest_cache/
+.hypothesis/

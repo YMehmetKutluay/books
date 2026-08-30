@@ -1,0 +1,8 @@
+# Development/test-only dependencies for Book Dashboard.
+# Runtime deps are in requirements.txt; these are needed only to run the tests.
+
+# Test runner
+pytest==8.3.2
+
+# Property-based testing is also pinned in requirements.txt (hypothesis==6.108.5)
+# because tasks reference it directly; kept there for traceability.

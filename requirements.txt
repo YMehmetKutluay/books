@@ -1,0 +1,22 @@
+# Runtime dependencies for Book Dashboard.
+# Every dependency is pinned to an exact version so Streamlit Community Cloud
+# installs identical versions on each build (Requirement 8.1).
+
+# UI framework and deployment target (Streamlit Community Cloud, free tier)
+streamlit==1.37.1
+
+# DataFrame construction and preview
+pandas==2.2.2
+
+# Excel (.xlsx) reading backend for Pandas
+openpyxl==3.1.5
+
+# Google OAuth libraries (end-user, read-only Sheets scope)
+google-auth==2.32.0
+google-auth-oauthlib==1.2.1
+
+# Google Sheets client
+gspread==6.1.2
+
+# Property-based testing (tests only)
+hypothesis==6.108.5
