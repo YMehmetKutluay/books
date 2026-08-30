@@ -8,7 +8,7 @@ Implementation language: **Python** (Streamlit), as specified in the design.
 
 ## Tasks
 
-- [ ] 1. Initialize repository scaffolding and deployment configuration
+- [x] 1. Initialize repository scaffolding and deployment configuration
   - [x] 1.1 Create project scaffolding and dependency pinning
     - Initialize the directory as a git repository (`git init`) at the repo root
     - Create `requirements.txt` listing every runtime dependency (streamlit, pandas, openpyxl, google-auth, google-auth-oauthlib, gspread or Google API client, hypothesis for tests) each pinned to an exact version
@@ -18,7 +18,7 @@ Implementation language: **Python** (Streamlit), as specified in the design.
     - Create `src/` package directory with `__init__.py` for connectors
     - _Requirements: 8.1, 8.2, 8.5, 9.4_
 
-  - [~] 1.2 Connect the repository to a GitHub remote
+  - [x] 1.2 Connect the repository to a GitHub remote
     - Add a GitHub remote and push the initial commit to a new branch (not directly to main unless the repo is empty and the user requests it)
     - Verify the remote is set so Streamlit Community Cloud can deploy from GitHub
     - _Requirements: 8.5_
@@ -30,12 +30,12 @@ Implementation language: **Python** (Streamlit), as specified in the design.
     - Define a typed connector error class for surfacing access/parse failures
     - _Requirements: 5.1, 2.1_
 
-  - [ ]* 2.2 Write unit tests for the selection model
+  - [-]* 2.2 Write unit tests for the selection model
     - Test that exactly one source is active and that selection normalizes to keys `google_sheets` / `excel`
     - _Requirements: 2.1, 2.2_
 
-- [ ] 3. Implement the Excel upload connector
-  - [~] 3.1 Implement ExcelUploadConnector
+- [x] 3. Implement the Excel upload connector
+  - [x] 3.1 Implement ExcelUploadConnector
     - In `src/excel_connector.py`, implement `set_file(uploaded_file)`, `is_ready()`, and `load(sheet_name=0)`
     - `is_ready()` returns True only while an accepted uploaded Excel file is present, False otherwise
     - `load()` reads the selected worksheet via Pandas/openpyxl, treating the first row as the Header_Row, preserving column names verbatim and left-to-right order, preserving cell values without transformation, and returning a non-null DataFrame (including zero data rows)
@@ -43,24 +43,24 @@ Implementation language: **Python** (Streamlit), as specified in the design.
     - Raise the typed connector error with a friendly message (listing accepted `.xlsx` / `.xls`) when the file cannot be read as Excel
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 5.1, 5.2, 5.3, 5.4, 5.5, 7.4_
 
-  - [ ]* 3.2 Write property test for faithful ingestion (Excel)
+  - [-]* 3.2 Write property test for faithful ingestion (Excel)
     - **Property 4: Column names are preserved**
     - **Property 1: Successful load always yields a DataFrame**
     - Using Hypothesis, generate valid tabular fixtures (varying row/column counts including zero rows); assert `load()` yields a DataFrame whose column names equal the source Header_Row (verbatim, in order) and whose row count equals the number of Data_Rows
     - **Validates: Requirements 5.1, 5.2, 5.3, 4.3**
 
-  - [ ]* 3.3 Write property test for read-only loading (Excel)
+  - [-]* 3.3 Write property test for read-only loading (Excel)
     - **Property 3: Loading is read-only**
     - Using Hypothesis, assert that calling `load()` leaves the source file bytes unchanged
     - **Validates: Requirements 5.5**
 
-  - [ ]* 3.4 Write unit tests for ExcelUploadConnector
+  - [-]* 3.4 Write unit tests for ExcelUploadConnector
     - Test `is_ready()` state logic (no file vs file present)
     - Test error on invalid/corrupt/wrong-format file and first-worksheet fallback for multi-sheet workbooks
     - _Requirements: 4.2, 4.4, 7.4_
 
-- [ ] 4. Implement the Google Sheets connector
-  - [~] 4.1 Implement GoogleSheetsConnector
+- [x] 4. Implement the Google Sheets connector
+  - [x] 4.1 Implement GoogleSheetsConnector
     - In `src/google_sheets_connector.py`, implement `start_auth()`, `is_ready()`, and `load(spreadsheet_ref, worksheet=None)`
     - `start_auth()` begins/refreshes the end user's Google OAuth session requesting only the read-only Sheets scope, reading client credentials from Streamlit secrets
     - Accept a `spreadsheet_ref` up to 2,048 chars and an optional `worksheet` name up to 100 chars
@@ -69,7 +69,7 @@ Implementation language: **Python** (Streamlit), as specified in the design.
     - Raise the typed connector error for auth-not-completed/denied, invalid/inaccessible reference, and transient read failure (retry-able), leaving prior state untouched
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 5.1, 5.2, 5.3, 5.4, 5.5, 9.1_
 
-  - [ ]* 4.2 Write property test for source-prerequisite independence
+  - [-]* 4.2 Write property test for source-prerequisite independence
     - **Property 2: Source prerequisites are independent**
     - Using Hypothesis, assert that once a connector's own prerequisites are satisfied (auth + ref, or uploaded file) `is_ready()` is True regardless of the other source's state
     - **Validates: Requirements 2.5, 3.3, 4.2**
