@@ -81,6 +81,77 @@ class GoogleSheetsConnector:
         self._client: object = None
 
     # ------------------------------------------------------------------
+    # Web OAuth flow (two-step: redirect out, return with an auth code)
+    # ------------------------------------------------------------------
+    def build_auth_url(self) -> "tuple[str, str]":
+        """Return ``(authorization_url, state)`` to send the user to Google.
+
+        Builds a fresh OAuth flow requesting **only** the read-only Sheets
+        scope and returns the Google consent URL plus the CSRF ``state`` token.
+        The caller redirects the user to ``authorization_url`` and should keep
+        ``state`` (e.g. in session) to validate the callback.
+
+        Raises :class:`ConnectorError` when client credentials are missing or
+        the flow cannot be constructed.
+        """
+        client_config = self._read_client_config()
+        try:
+            flow = self._flow_factory(client_config, [READ_ONLY_SHEETS_SCOPE])
+            authorization_url, state = flow.authorization_url(
+                access_type="offline",
+                include_granted_scopes="false",
+                prompt="consent",
+            )
+        except ConnectorError:
+            raise
+        except Exception as exc:
+            raise ConnectorError(
+                "Could not start the Google sign-in. Please try connecting "
+                "your Google account again.",
+                source=_SOURCE,
+            ) from exc
+        return authorization_url, state
+
+    def complete_auth(self, authorization_response: str) -> None:
+        """Complete OAuth using the full callback URL Google redirected to.
+
+        ``authorization_response`` is the redirect URL including the ``?code=``
+        (and ``state``) query parameters. Exchanges the authorization code for
+        read-only credentials and stores them so :meth:`is_ready` reports ready.
+
+        Raises :class:`ConnectorError` when the exchange fails or the read-only
+        scope was not granted, leaving prior state untouched.
+        """
+        client_config = self._read_client_config()
+        try:
+            flow = self._flow_factory(client_config, [READ_ONLY_SHEETS_SCOPE])
+            flow.fetch_token(authorization_response=authorization_response)
+        except ConnectorError:
+            raise
+        except Exception as exc:
+            # Log the underlying cause to stderr for diagnosis (never shown to
+            # the end user, who sees only the friendly message below).
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "Google token exchange failed: %s: %s",
+                type(exc).__name__,
+                exc,
+            )
+            raise ConnectorError(
+                "Google sign-in did not complete. Please try connecting your "
+                "Google account again.",
+                source=_SOURCE,
+            ) from exc
+
+        credentials = getattr(flow, "credentials", None)
+        granted = list(getattr(flow, "granted_scopes", None) or [])
+        # Some flow objects expose granted scopes on the credentials instead.
+        if not granted and credentials is not None:
+            granted = list(getattr(credentials, "scopes", None) or [])
+        self._finalize_auth(credentials, granted)
+
+    # ------------------------------------------------------------------
     # Selection prerequisites
     # ------------------------------------------------------------------
     def set_reference(
@@ -122,6 +193,21 @@ class GoogleSheetsConnector:
             ) from exc
 
         credentials = getattr(flow, "credentials", None)
+        granted = list(getattr(flow, "granted_scopes", []) or [])
+        self._finalize_auth(credentials, granted)
+
+    def _finalize_auth(
+        self, credentials: object, granted_scopes: List[str]
+    ) -> None:
+        """Validate and store completed OAuth credentials.
+
+        Shared by :meth:`start_auth` (test/injection path where the flow
+        already carries credentials) and :meth:`complete_auth` (real web flow
+        after the authorization-code exchange).
+
+        Raises :class:`ConnectorError` when consent did not complete or the
+        read-only scope was not granted, leaving prior state untouched.
+        """
         if credentials is None:
             # Consent has not completed (or was denied). Leave prior state
             # untouched and surface a friendly prompt (Requirement 7.1).
@@ -131,7 +217,7 @@ class GoogleSheetsConnector:
                 source=_SOURCE,
             )
 
-        granted = list(getattr(flow, "granted_scopes", []) or [])
+        granted = list(granted_scopes or [])
         if READ_ONLY_SHEETS_SCOPE not in granted:
             # User denied the read-only scope; do not treat as authenticated.
             raise ConnectorError(
@@ -144,6 +230,32 @@ class GoogleSheetsConnector:
         self._granted_scopes = granted
         # Reset any cached client; it will be (re)built lazily on load.
         self._client = None
+
+    def set_credentials(
+        self, credentials: object, granted_scopes: Optional[List[str]] = None
+    ) -> None:
+        """Restore previously obtained OAuth credentials into the connector.
+
+        Lets the app rehydrate a connector across Streamlit reruns from
+        credentials held in session memory, without repeating the consent flow.
+        When ``granted_scopes`` is not supplied it is inferred from the
+        credentials' own ``scopes`` (falling back to the read-only scope).
+
+        Raises :class:`ConnectorError` when the read-only scope is not present,
+        mirroring :meth:`_finalize_auth`.
+        """
+        if granted_scopes is None:
+            granted_scopes = list(getattr(credentials, "scopes", None) or [])
+            if not granted_scopes and credentials is not None:
+                # Credentials without an explicit scope list are assumed to hold
+                # exactly the read-only scope this connector ever requests.
+                granted_scopes = [READ_ONLY_SHEETS_SCOPE]
+        self._finalize_auth(credentials, granted_scopes)
+
+    @property
+    def credentials(self) -> object:
+        """The stored OAuth credentials (or ``None`` before auth completes)."""
+        return self._credentials
 
     # ------------------------------------------------------------------
     # Readiness
@@ -431,13 +543,47 @@ def _default_flow_factory(client_config: dict, scopes: List[str]) -> object:  # 
 
     Not exercised in unit/property tests (which inject a stub factory); running
     it requires a live browser/consent round-trip.
+
+    Two real-world OAuth quirks are handled here:
+
+    - **Scope drift**: Google frequently returns extra granted scopes (e.g.
+      ``openid`` and the userinfo scope) alongside the requested read-only
+      Sheets scope. ``oauthlib`` treats this as a scope-change error by default,
+      so we relax the environment check for the exchange. The connector still
+      verifies the read-only scope is present before treating the user as
+      authenticated (see :meth:`_finalize_auth`), so this does not widen access.
+    - **Insecure transport for local dev**: ``oauthlib`` refuses a non-HTTPS
+      ``redirect_uri``. For local development the redirect is
+      ``http://localhost:...``; we enable insecure transport ONLY in that case,
+      never for a deployed ``https`` URL.
     """
+    import os
+
     from google_auth_oauthlib.flow import Flow
 
     redirect_uris = client_config.get("web", {}).get("redirect_uris") or []
     redirect_uri = redirect_uris[0] if redirect_uris else None
+
+    # Allow http ONLY for a localhost redirect (local development). Production
+    # uses https and this stays disabled.
+    if _is_localhost_redirect(redirect_uri):
+        os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
+    # Tolerate Google adding scopes (openid/userinfo) to the granted set; the
+    # connector independently enforces that the read-only Sheets scope is present.
+    os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
+
     return Flow.from_client_config(
         client_config, scopes=scopes, redirect_uri=redirect_uri
+    )
+
+
+def _is_localhost_redirect(redirect_uri: Optional[str]) -> bool:
+    """Return True when ``redirect_uri`` targets http://localhost or 127.0.0.1."""
+    if not redirect_uri:
+        return False
+    lowered = redirect_uri.lower()
+    return lowered.startswith("http://localhost") or lowered.startswith(
+        "http://127.0.0.1"
     )
 
 

@@ -234,6 +234,12 @@ STATE_ROW_COUNT = "row_count"
 STATE_GS_SPREADSHEET_REF = "gs_spreadsheet_ref"
 STATE_GS_WORKSHEET = "gs_worksheet"
 STATE_GS_AUTHENTICATED = "gs_authenticated"
+# The end user's OAuth credentials, held only in session memory so they survive
+# Streamlit reruns and the redirect round-trip (never persisted to disk/repo).
+STATE_GS_CREDENTIALS = "gs_credentials"
+# The CSRF state token issued when building the Google auth URL, validated when
+# the OAuth callback returns.
+STATE_GS_OAUTH_STATE = "gs_oauth_state"
 STATE_EXCEL_UPLOADED_FILE = "excel_uploaded_file"
 
 # Per-source load prerequisite keys, grouped so switching sources can clear the
@@ -245,6 +251,8 @@ SOURCE_PREREQUISITE_KEYS: "dict[SourceKey, tuple[str, ...]]" = {
         STATE_GS_SPREADSHEET_REF,
         STATE_GS_WORKSHEET,
         STATE_GS_AUTHENTICATED,
+        STATE_GS_CREDENTIALS,
+        STATE_GS_OAUTH_STATE,
     ),
     "excel": (STATE_EXCEL_UPLOADED_FILE,),
 }
@@ -264,6 +272,8 @@ def initial_session_state() -> dict:
         STATE_GS_SPREADSHEET_REF: None,
         STATE_GS_WORKSHEET: None,
         STATE_GS_AUTHENTICATED: False,
+        STATE_GS_CREDENTIALS: None,
+        STATE_GS_OAUTH_STATE: None,
         STATE_EXCEL_UPLOADED_FILE: None,
     }
 
@@ -475,11 +485,82 @@ def _render_excel_source(state) -> None:
         _handle_load(state, connector)
 
 
+def _build_google_connector(state):
+    """Build a GoogleSheetsConnector, rehydrating stored credentials if present.
+
+    Credentials obtained earlier in the session are held in ``state`` (session
+    memory only) and restored here so the connector stays authenticated across
+    Streamlit reruns without repeating the consent flow.
+    """
+    from src.google_sheets_connector import GoogleSheetsConnector
+
+    connector = GoogleSheetsConnector()
+    credentials = state.get(STATE_GS_CREDENTIALS)
+    if credentials is not None:
+        try:
+            connector.set_credentials(credentials)
+            state[STATE_GS_AUTHENTICATED] = True
+        except ConnectorError:
+            # Stored credentials are no longer valid; drop them and require a
+            # fresh sign-in.
+            state[STATE_GS_CREDENTIALS] = None
+            state[STATE_GS_AUTHENTICATED] = False
+    return connector
+
+
+def handle_google_oauth_callback(state, query_params) -> bool:
+    """Complete Google OAuth if the current request is the redirect callback.
+
+    Returns True when a callback was processed (regardless of success). Reads
+    the ``code`` and ``state`` query parameters, validates the CSRF state token,
+    exchanges the code for read-only credentials, and stores them in session
+    memory. On any failure a friendly message is surfaced and prior state is
+    left unchanged.
+    """
+    import streamlit as st
+
+    code = query_params.get("code")
+    if not code:
+        return False
+
+    from src.google_sheets_connector import GoogleSheetsConnector
+
+    returned_state = query_params.get("state")
+    expected_state = state.get(STATE_GS_OAUTH_STATE)
+    if expected_state and returned_state and returned_state != expected_state:
+        st.error(
+            "Google sign-in could not be verified (state mismatch). Please try "
+            "connecting your Google account again."
+        )
+        # Clear the query params so a rerun doesn't reprocess a stale callback.
+        st.query_params.clear()
+        return True
+
+    # Reconstruct the full authorization response URL for the token exchange.
+    redirect_uri = _google_redirect_uri()
+    authorization_response = _authorization_response_url(redirect_uri, query_params)
+
+    connector = GoogleSheetsConnector()
+    try:
+        connector.complete_auth(authorization_response)
+    except ConnectorError as error:
+        st.error(friendly_connector_message(error))
+        st.query_params.clear()
+        return True
+
+    # Persist credentials in session memory only (Requirements 9.2, 9.3).
+    state[STATE_GS_CREDENTIALS] = connector.credentials
+    state[STATE_GS_AUTHENTICATED] = True
+    state[STATE_GS_OAUTH_STATE] = None
+    # Clean the URL so refreshes don't attempt to reuse the one-time code.
+    st.query_params.clear()
+    st.success("Connected to your Google account (read-only Sheets access).")
+    return True
+
+
 def _render_google_source(state, credentials_available: bool) -> None:
     """Render the Google Sheets prerequisites UI and drive its load."""
     import streamlit as st
-
-    from src.google_sheets_connector import GoogleSheetsConnector
 
     spreadsheet_ref = st.text_input(
         "Google Sheets link or ID",
@@ -494,17 +575,32 @@ def _render_google_source(state, credentials_available: bool) -> None:
     state[STATE_GS_SPREADSHEET_REF] = spreadsheet_ref or None
     state[STATE_GS_WORKSHEET] = worksheet or None
 
-    connector = GoogleSheetsConnector()
+    connector = _build_google_connector(state)
+    authenticated = bool(state.get(STATE_GS_AUTHENTICATED))
 
-    if st.button("Connect Google account", disabled=not credentials_available):
-        try:
-            connector.start_auth()
-            state[STATE_GS_AUTHENTICATED] = True
-        except ConnectorError as error:
-            # Consent prompt with scope explanation (Requirement 7.1); leave any
-            # previously loaded Active_Dataset unchanged.
-            st.info(friendly_connector_message(error))
+    if not authenticated:
+        # Step 1: send the user to Google for consent (read-only scope only).
+        st.caption(
+            "Sign in with your Google account to grant read-only access to your "
+            "Google Sheets. The app never requests write access."
+        )
+        if credentials_available and st.button("Connect Google account"):
+            try:
+                auth_url, oauth_state = connector.build_auth_url()
+                state[STATE_GS_OAUTH_STATE] = oauth_state
+            except ConnectorError as error:
+                st.error(friendly_connector_message(error))
+            else:
+                # Present the consent link. A direct anchor keeps the flow
+                # working even where programmatic redirects are restricted.
+                st.link_button("Continue to Google sign-in", auth_url)
+                st.caption(
+                    "You'll return here automatically after granting access."
+                )
+        return
 
+    # Step 2: authenticated — allow loading the chosen sheet.
+    st.success("Google account connected (read-only). Choose a sheet to load.")
     if st.button("Load Google Sheet"):
         state[STATE_LOAD_STATUS] = "in_progress"
         try:
@@ -516,6 +612,34 @@ def _render_google_source(state, credentials_available: bool) -> None:
             st.error(friendly_connector_message(error))
             return
         _handle_load(state, connector)
+
+
+def _google_redirect_uri() -> "Optional[str]":
+    """Return the configured OAuth redirect URI from Streamlit secrets."""
+    secrets = _read_secrets()
+    if secrets is None:
+        return None
+    try:
+        return secrets["google_oauth"]["redirect_uri"]
+    except Exception:
+        return None
+
+
+def _authorization_response_url(redirect_uri, query_params) -> str:
+    """Rebuild the full callback URL (redirect URI + query string).
+
+    google-auth-oauthlib's ``fetch_token`` accepts the full authorization
+    response URL and extracts the code/state from it.
+    """
+    from urllib.parse import urlencode
+
+    pairs = {k: v for k, v in dict(query_params).items()}
+    base = redirect_uri or ""
+    query = urlencode(pairs)
+    if not query:
+        return base
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}{query}"
 
 
 def main() -> None:
@@ -536,6 +660,10 @@ def main() -> None:
     )
 
     ensure_session_state(st.session_state)
+
+    # If Google redirected back with an authorization code, complete sign-in
+    # before rendering so the connected state is reflected immediately.
+    handle_google_oauth_callback(st.session_state, st.query_params)
 
     st.title(f"{PAGE_ICON} {PAGE_TITLE}")
     st.caption("Load and preview your reading log.")
