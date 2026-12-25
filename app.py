@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, Mapping, Optional
 
 from src.connectors import ConnectorError
+from src.plots_page import render_plots_page
 
 if TYPE_CHECKING:
     import pandas
@@ -388,6 +389,15 @@ def render_source_selector() -> str:
     return selected_key
 
 
+def format_dates_for_display(df: "pandas.DataFrame") -> "pandas.DataFrame":
+    """Return a copy with datetime columns shown as ``yyyy-mm-dd`` text."""
+    out = df.copy()
+    for column in out.columns:
+        if str(out[column].dtype).startswith("datetime64"):
+            out[column] = out[column].dt.strftime("%Y-%m-%d")
+    return out
+
+
 def render_dataframe_preview(df: "pandas.DataFrame") -> None:
     """Display a preview table and basic metadata for the Active_Dataset.
 
@@ -409,7 +419,11 @@ def render_dataframe_preview(df: "pandas.DataFrame") -> None:
     col1.metric("Rows", f"{row_count:,}", help=f"Data rows in the loaded dataset ({row_count} {row_noun}).")
     col2.metric("Columns", f"{column_count:,}", help=f"Columns in the loaded dataset ({column_count} {col_noun}).")
 
-    st.dataframe(preview, use_container_width=True)
+    st.dataframe(
+        format_dates_for_display(preview),
+        use_container_width=True,
+        hide_index=True,
+    )
 
     if row_count > PREVIEW_ROW_LIMIT:
         st.caption(
@@ -570,7 +584,7 @@ def _render_google_source(state, credentials_available: bool) -> None:
     worksheet = st.text_input(
         "Worksheet name (optional)",
         value=state.get(STATE_GS_WORKSHEET) or "",
-        help="Leave blank to read the first worksheet.",
+        help="Leave blank to read ALL tabs and combine them on their common columns.",
     )
     state[STATE_GS_SPREADSHEET_REF] = spreadsheet_ref or None
     state[STATE_GS_WORKSHEET] = worksheet or None
@@ -611,7 +625,29 @@ def _render_google_source(state, credentials_available: bool) -> None:
         except ConnectorError as error:
             st.error(friendly_connector_message(error))
             return
-        _handle_load(state, connector)
+        if state.get(STATE_GS_WORKSHEET):
+            _handle_load(state, connector)
+        else:
+            _handle_load_all_tabs(state, connector)
+
+
+def _handle_load_all_tabs(state, connector) -> None:
+    """Load every tab of the sheet and combine them on their common columns."""
+    import streamlit as st
+    from src.reading_log import combine_tabs
+
+    try:
+        tabs = connector.load_all_worksheets()
+    except ConnectorError as error:
+        st.error(friendly_connector_message(error))
+        return
+    df, warnings = combine_tabs(tabs)
+    apply_successful_load(state, df)
+    st.caption(f"{len(tabs)} tabbladen gelezen.")
+    for warning in warnings:
+        st.warning(warning)
+    if is_empty_dataset(df):
+        st.warning(EMPTY_DATASET_MESSAGE)
 
 
 def _google_redirect_uri() -> "Optional[str]":
@@ -664,6 +700,24 @@ def main() -> None:
     # If Google redirected back with an authorization code, complete sign-in
     # before rendering so the connected state is reflected immediately.
     handle_google_oauth_callback(st.session_state, st.query_params)
+
+    navigation = st.navigation(
+        [
+            st.Page(lambda: _data_page(), title="Gegevens", icon="🗂️", default=True),
+            st.Page(
+                lambda: render_plots_page(st.session_state),
+                title="Grafieken",
+                icon="📊",
+                url_path="grafieken",
+            ),
+        ]
+    )
+    navigation.run()
+
+
+def _data_page() -> None:
+    """Page 1: choose a source, load the data and preview it."""
+    import streamlit as st
 
     st.title(f"{PAGE_ICON} {PAGE_TITLE}")
     st.caption("Load and preview your reading log.")

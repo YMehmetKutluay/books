@@ -320,6 +320,53 @@ class GoogleSheetsConnector:
 
         return _rows_to_dataframe(rows)
 
+    def load_all_worksheets(
+        self, spreadsheet_ref: Optional[str] = None
+    ) -> "dict[str, pandas.DataFrame]":
+        """Read every worksheet of the referenced spreadsheet, unmodified.
+
+        Returns a mapping of worksheet title to raw DataFrame (first row as
+        header), in the order the tabs appear in the sheet. Error behavior
+        matches :meth:`load`.
+        """
+        if spreadsheet_ref is not None:
+            self._spreadsheet_ref = self._validate_ref(spreadsheet_ref)
+        if (
+            self._credentials is None
+            or READ_ONLY_SHEETS_SCOPE not in self._granted_scopes
+        ):
+            raise ConnectorError(
+                "Connect your Google account to continue. This app requests "
+                "read-only access to your Google Sheets and nothing more.",
+                source=_SOURCE,
+            )
+        ref = (self._spreadsheet_ref or "").strip()
+        if not ref:
+            raise ConnectorError(
+                "Enter a Google Sheets link or ID to load.", source=_SOURCE
+            )
+        client = self._get_client()
+        spreadsheet = self._open_spreadsheet(client, ref)
+        try:
+            worksheets = list(spreadsheet.worksheets())
+        except Exception as exc:
+            if _is_transient_error(exc):
+                raise ConnectorError(
+                    "The sheet could not be read at this time. Please try "
+                    "again.",
+                    source=_SOURCE,
+                ) from exc
+            raise ConnectorError(
+                "That Google Sheet could not be read. Check the link or ID and "
+                "confirm the signed-in account has access to it.",
+                source=_SOURCE,
+            ) from exc
+        result: "dict[str, pandas.DataFrame]" = {}
+        for ws in worksheets:
+            title = str(getattr(ws, "title", f"tab {len(result) + 1}"))
+            result[title] = _rows_to_dataframe(self._read_values(ws))
+        return result
+
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------

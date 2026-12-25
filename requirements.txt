@@ -11,6 +11,8 @@ pandas==2.2.2
 # Excel (.xlsx) reading backend for Pandas
 openpyxl==3.1.5
 
+# Charts (also a Streamlit dependency; pinned to the tested version)
+altair==5.5.0
 # Google OAuth libraries (end-user, read-only Sheets scope)
 google-auth==2.32.0
 google-auth-oauthlib==1.2.1
