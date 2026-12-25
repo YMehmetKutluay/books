@@ -127,7 +127,7 @@ def test_top_origins_empty():
     assert books_per_month_top_origins(empty)[0].empty
 
 
-def test_books_per_period_week_month_year_fill_gaps():
+def test_books_per_period_month_and_year_fill_gaps():
     from src.plot_data import books_per_period
 
     df = _df()  # 5 dated books: 2020-11-05, 2021-01-01, 2021-01-07, 2021-03-08, 2021-03-31
@@ -138,14 +138,7 @@ def test_books_per_period_week_month_year_fill_gaps():
     month = books_per_period(df, "maand")
     assert month["Boeken"].sum() == 5 and len(month) == 5
     assert month["Periode"].iloc[0] == pd.Timestamp("2020-11-01")
-
-    week = books_per_period(df, "week")
-    assert week["Boeken"].sum() == 5
-    assert (week["Periode"].dt.day_of_week == 0).all()  # Mondays
-    assert week["Periode"].diff().dropna().eq(pd.Timedelta(days=7)).all()  # no gaps
-    # 2021-01-01 (Friday) and 2021-01-07 (Thursday) fall in different weeks
-    assert week.set_index("Periode")["Boeken"][pd.Timestamp("2020-12-28")] == 1
-    assert week.set_index("Periode")["Boeken"][pd.Timestamp("2021-01-04")] == 1
+    assert month.set_index("Periode")["Boeken"][pd.Timestamp("2021-02-01")] == 0  # gap filled
 
 
 def test_books_per_period_empty_and_unknown():
@@ -154,4 +147,4 @@ def test_books_per_period_empty_and_unknown():
     empty = pd.DataFrame({"Datum": pd.to_datetime([None]), "Gender": ["m"], "Herkomst": ["x"]})
     assert books_per_period(empty, "maand").empty
     with pytest.raises(ValueError):
-        books_per_period(_df(), "dag")
+        books_per_period(_df(), "week")

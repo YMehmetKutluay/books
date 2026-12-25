@@ -106,9 +106,8 @@ def month_chart(
     return lines + dashed
 
 
-PERIOD_CHOICES = {"Per week": "week", "Per maand": "maand", "Per jaar": "jaar"}
+PERIOD_CHOICES = {"Per maand": "maand", "Per jaar": "jaar"}
 PERIOD_TOOLTIP = {  # x-axis title and date format per period
-    "week": ("Week (maandag)", "%Y-%m-%d"),
     "maand": ("Maand", "%Y-%m"),
     "jaar": ("Jaar", "%Y"),
 }

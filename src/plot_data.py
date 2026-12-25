@@ -184,13 +184,12 @@ def books_per_month_top_origins(
 
 
 # Period name -> (pandas period code, pandas range frequency for gap filling).
-# Weeks run Monday to Sunday and are labeled by their Monday.
-PERIODS = {"week": ("W", "W-MON"), "maand": ("M", "MS"), "jaar": ("Y", "YS")}
+PERIODS = {"maand": ("M", "MS"), "jaar": ("Y", "YS")}
 PERIOD_COLUMN = "Periode"
 
 
 def books_per_period(df: pandas.DataFrame, period: str) -> pandas.DataFrame:
-    """All books per ``'week'``, ``'maand'`` or ``'jaar'`` over the whole log.
+    """All books per ``'maand'`` or ``'jaar'`` over the whole log.
 
     Every period from the first to the last book is included, with 0 where
     nothing was read. ``Periode`` is the first day of the period. Columns:
