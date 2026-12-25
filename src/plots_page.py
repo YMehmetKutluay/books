@@ -97,4 +97,4 @@ def render_plots_page(state) -> None:
     total = int(data[COUNT_COLUMN].sum())
     st.subheader(f"Boeken per maand, alle jaren ({total} boeken)")
     st.caption("Doorgetrokken lijnen: per groep. Gestreepte lijn: totaal.")
-    st.altair_chart(month_chart(data, order, by, legend_title), use_container_width=True)
+    st.altair_chart(month_chart(data, order, by, legend_title), width="stretch")

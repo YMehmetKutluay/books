@@ -421,7 +421,7 @@ def render_dataframe_preview(df: "pandas.DataFrame") -> None:
 
     st.dataframe(
         format_dates_for_display(preview),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 

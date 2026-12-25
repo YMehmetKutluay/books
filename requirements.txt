@@ -3,22 +3,22 @@
 # installs identical versions on each build (Requirement 8.1).
 
 # UI framework and deployment target (Streamlit Community Cloud, free tier)
-streamlit==1.37.1
+streamlit==1.69.0
 
 # DataFrame construction and preview
-pandas==2.2.2
+pandas==3.1.2
 
 # Excel (.xlsx) reading backend for Pandas
 openpyxl==3.1.5
 
 # Charts (also a Streamlit dependency; pinned to the tested version)
-altair==5.5.0
+altair==6.4.0
 # Google OAuth libraries (end-user, read-only Sheets scope)
-google-auth==2.32.0
-google-auth-oauthlib==1.2.1
+google-auth==2.63.7
+google-auth-oauthlib==1.6.0
 
 # Google Sheets client
-gspread==6.1.2
+gspread==6.2.1
 
 # Property-based testing (tests only)
-hypothesis==6.108.5
+hypothesis==6.179.0
