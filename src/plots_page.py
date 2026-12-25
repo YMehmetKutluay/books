@@ -57,7 +57,21 @@ def month_chart(data: pandas.DataFrame, order: List[str], by: str, legend_title:
     ]
     total = data.groupby(MONTH_COLUMN, as_index=False)[COUNT_COLUMN].sum()
     total[GROUP_COLUMN] = "Totaal"
-    lines = alt.Chart(data).mark_line(point=True).encode(x=x, y=y, color=color, tooltip=tooltip)
+    # Clicking a legend entry isolates that group (click again to show all);
+    # shift-click adds more groups. The dashed total stays visible.
+    pick = alt.selection_point(fields=[GROUP_COLUMN], bind="legend")
+    lines = (
+        alt.Chart(data)
+        .mark_line(point=True)
+        .encode(
+            x=x,
+            y=y,
+            color=color,
+            tooltip=tooltip,
+            opacity=alt.condition(pick, alt.value(1), alt.value(0.1)),
+        )
+        .add_params(pick)
+    )
     dashed = (
         alt.Chart(total)
         .mark_line(strokeDash=[6, 4], color="#444444")
@@ -96,5 +110,9 @@ def render_plots_page(state) -> None:
     data, order = books_per_month(df, by=by, top_n=top_n)
     total = int(data[COUNT_COLUMN].sum())
     st.subheader(f"Boeken per maand, alle jaren ({total} boeken)")
-    st.caption("Doorgetrokken lijnen: per groep. Gestreepte lijn: totaal.")
+    st.caption(
+        "Doorgetrokken lijnen: per groep. Gestreepte lijn: totaal. "
+        "Klik op een naam in de legenda om die groep te isoleren "
+        "(klik nog eens om alles te tonen, shift-klik om meer groepen te kiezen)."
+    )
     st.altair_chart(month_chart(data, order, by, legend_title), width="stretch")
