@@ -21,7 +21,8 @@ The interface is in Dutch, because the reading log is.
   all years as lines. Group them by author gender, or pick any author origins
   (`Herkomst`) from a dropdown. A dashed line always shows all books read, to
   compare the chosen groups with the whole log. Clicking a legend entry isolates
-  that group.
+  that group. Selecting every origin (the "Alles selecteren" button) switches
+  to a stacked area chart, which stays readable with many origins.
 
 ## How it works
 

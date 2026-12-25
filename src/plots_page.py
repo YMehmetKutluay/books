@@ -17,6 +17,7 @@ from src.plot_data import (
     ORIGIN_COLUMN,
     UNKNOWN,
     books_per_month,
+    books_per_month_by_origin_share,
     books_per_month_total,
     origin_options,
 )
@@ -31,6 +32,7 @@ PALETTE = [
 
 GROUPINGS = {"Geslacht auteur": GENDER_COLUMN, "Herkomst auteur": ORIGIN_COLUMN}
 DEFAULT_ORIGINS = 3  # most frequent origins preselected
+ORIGIN_CHOICE_KEY = "herkomst_keuze"  # session key of the origin multiselect
 
 
 def group_colors(order: List[str], by: str) -> List[str]:
@@ -101,6 +103,54 @@ def month_chart(
     return lines + dashed
 
 
+def area_chart(
+    data: pandas.DataFrame,
+    total: pandas.DataFrame,
+    order: List[str],
+    legend_title: str,
+) -> alt.LayerChart:
+    """Stacked area per origin, with the dashed total line on top."""
+    x = alt.X(f"{MONTH_COLUMN}:T", title="Maand")
+    y = alt.Y(f"{COUNT_COLUMN}:Q", title="Aantal boeken", axis=alt.Axis(tickMinStep=1))
+    color = alt.Color(
+        f"{GROUP_COLUMN}:N",
+        title=legend_title,
+        scale=alt.Scale(domain=order, range=group_colors(order, ORIGIN_COLUMN)),
+        sort=order,
+        legend=alt.Legend(symbolLimit=0),
+    )
+    pick = alt.selection_point(fields=[GROUP_COLUMN], bind="legend")
+    areas = (
+        alt.Chart(data)
+        .mark_area()
+        .encode(
+            x=x,
+            y=alt.Y(f"{COUNT_COLUMN}:Q", title="Aantal boeken", stack="zero"),
+            color=color,
+            opacity=alt.condition(pick, alt.value(0.9), alt.value(0.15)),
+            tooltip=[
+                alt.Tooltip(f"{MONTH_COLUMN}:T", format="%Y-%m", title="Maand"),
+                GROUP_COLUMN,
+                alt.Tooltip(f"{COUNT_COLUMN}:Q", format=".2~f", title="Boeken"),
+            ],
+        )
+        .add_params(pick)
+    )
+    dashed = (
+        alt.Chart(total)
+        .mark_line(strokeDash=[6, 4], color="#222222")
+        .encode(
+            x=x,
+            y=y,
+            tooltip=[
+                alt.Tooltip(f"{MONTH_COLUMN}:T", format="%Y-%m", title="Maand"),
+                alt.Tooltip(f"{COUNT_COLUMN}:Q", title="Alle boeken"),
+            ],
+        )
+    )
+    return areas + dashed
+
+
 def render_plots_page(state) -> None:
     st.title("📊 Grafieken")
     df = state.get("active_dataset")
@@ -120,23 +170,47 @@ def render_plots_page(state) -> None:
     by = GROUPINGS[legend_title]
 
     selected: List[str] = []
+    all_selected = False
     if by == ORIGIN_COLUMN:
         options = origin_options(df)
         counts = dict(options)
         names = [name for name, _ in options]
+        # The multiselect keeps its value in session state under a key, so the
+        # "Alles selecteren" button can set it. Drop choices that no longer exist.
+        if ORIGIN_CHOICE_KEY not in state:
+            state[ORIGIN_CHOICE_KEY] = names[:DEFAULT_ORIGINS]
+        else:
+            state[ORIGIN_CHOICE_KEY] = [n for n in state[ORIGIN_CHOICE_KEY] if n in names]
+
+        def select_all() -> None:
+            state[ORIGIN_CHOICE_KEY] = list(names)
+
         selected = right.multiselect(
             "Herkomst (kies er één of meer)",
             options=names,
-            default=names[:DEFAULT_ORIGINS],
+            key=ORIGIN_CHOICE_KEY,
             format_func=lambda name: f"{name} ({counts[name]})",
             help="Typ om te zoeken. Tussen haakjes staat het aantal boeken. "
             "Een boek met twee herkomsten, zoals 'Grieks & Nederlands', telt voor beide.",
             placeholder="Kies een herkomst",
         )
+        right.button("Alles selecteren", on_click=select_all)
+        all_selected = bool(names) and set(selected) == set(names)
 
-    data, order = books_per_month(df, by=by, selected=selected)
     total = books_per_month_total(df)
     st.subheader(f"Boeken per maand, alle jaren ({int(total[COUNT_COLUMN].sum())} boeken in totaal)")
+
+    if all_selected:
+        data, order = books_per_month_by_origin_share(df)
+        st.caption(
+            "Alle herkomsten zijn gekozen, daarom een gestapeld vlakdiagram: elke laag is een herkomst. "
+            "Een boek met twee herkomsten wordt over beide verdeeld, zodat de lagen samen precies het "
+            "totaal vormen (de gestreepte lijn). Klik op een naam in de legenda om een herkomst te isoleren."
+        )
+        st.altair_chart(area_chart(data, total, order, legend_title), width="stretch")
+        return
+
+    data, order = books_per_month(df, by=by, selected=selected)
     st.caption(
         "Gestreepte lijn: alle gelezen boeken, ook als ze niet bij de gekozen groepen horen. "
         "Doorgetrokken lijnen: de gekozen groepen. Klik op een naam in de legenda om die "

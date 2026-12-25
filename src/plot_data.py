@@ -144,3 +144,35 @@ def books_per_month(
     )
     table = counts.reindex(grid, fill_value=0).rename(COUNT_COLUMN).reset_index()
     return table, order
+
+
+def books_per_month_by_origin_share(df: pandas.DataFrame) -> Tuple[pandas.DataFrame, List[str]]:
+    """Books per month for every origin, each book divided over its origins.
+
+    A book with two origins counts as 0.5 for each, and a book without an
+    origin counts for 'Onbekend', so that the origins of a month add up to the
+    number of books read that month. Every month from first to last book is
+    included for every origin (0 where none). Returns the table (columns
+    ``Maand``, ``Groep``, ``Boeken``) and the group order: most books first,
+    'Onbekend' last.
+    """
+    data = df.loc[df[DATE_COLUMN].notna()].copy()
+    empty = pandas.DataFrame(columns=[MONTH_COLUMN, GROUP_COLUMN, COUNT_COLUMN])
+    if data.empty:
+        return empty, []
+    data[GROUP_COLUMN] = _origin_lists(data[ORIGIN_COLUMN])
+    data[COUNT_COLUMN] = 1.0 / data[GROUP_COLUMN].map(len)
+    data[MONTH_COLUMN] = _month_start(data[DATE_COLUMN])
+    data = data.explode(GROUP_COLUMN)
+
+    totals = data.groupby(GROUP_COLUMN)[COUNT_COLUMN].sum()
+    order = sorted(
+        totals.index,
+        key=lambda g: (g == UNKNOWN, -totals[g], g.casefold()),
+    )
+    counts = data.groupby([MONTH_COLUMN, GROUP_COLUMN])[COUNT_COLUMN].sum()
+    grid = pandas.MultiIndex.from_product(
+        [_months(data), order], names=[MONTH_COLUMN, GROUP_COLUMN]
+    )
+    table = counts.reindex(grid, fill_value=0.0).rename(COUNT_COLUMN).reset_index()
+    return table, order
