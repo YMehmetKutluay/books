@@ -14,9 +14,10 @@ from src.plot_data import (
     GROUP_COLUMN,
     MONTH_COLUMN,
     ORIGIN_COLUMN,
-    OTHER,
     UNKNOWN,
     books_per_month,
+    books_per_month_total,
+    origin_options,
 )
 
 GENDER_COLORS = {"Vrouw": "#d6604d", "Man": "#4393c3"}
@@ -24,14 +25,15 @@ GREY = "#bdbdbd"
 PALETTE = ["#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d", "#1f78b4"]
 
 GROUPINGS = {"Geslacht auteur": GENDER_COLUMN, "Herkomst auteur": ORIGIN_COLUMN}
+DEFAULT_ORIGINS = 3  # most frequent origins preselected
 
 
 def group_colors(order: List[str], by: str) -> List[str]:
-    """One color per group, in ``order``. 'Overig' and 'Onbekend' are grey."""
+    """One color per group, in ``order``. 'Onbekend' is grey."""
     colors = []
-    palette = iter(PALETTE * 3)
+    palette = iter(PALETTE * 4)
     for name in order:
-        if name in (OTHER, UNKNOWN):
+        if name == UNKNOWN:
             colors.append(GREY)
         elif by == GENDER_COLUMN:
             colors.append(GENDER_COLORS.get(name, GREY))
@@ -40,23 +42,42 @@ def group_colors(order: List[str], by: str) -> List[str]:
     return colors
 
 
-def month_chart(data: pandas.DataFrame, order: List[str], by: str, legend_title: str) -> alt.LayerChart:
-    """Solid line per group plus a dashed grey line for the total."""
+def month_chart(
+    data: pandas.DataFrame,
+    total: pandas.DataFrame,
+    order: List[str],
+    by: str,
+    legend_title: str,
+) -> alt.LayerChart:
+    """Solid line per group plus a dashed line for all books read.
+
+    ``total`` always holds every book, whatever groups are shown in ``data``.
+    """
+    x = alt.X(f"{MONTH_COLUMN}:T", title="Maand")
+    y = alt.Y(f"{COUNT_COLUMN}:Q", title="Aantal boeken", axis=alt.Axis(tickMinStep=1))
+    total_tooltip = [
+        alt.Tooltip(f"{MONTH_COLUMN}:T", format="%Y-%m", title="Maand"),
+        alt.Tooltip(f"{COUNT_COLUMN}:Q", title="Alle boeken"),
+    ]
+    dashed = (
+        alt.Chart(total)
+        .mark_line(strokeDash=[6, 4], color="#444444")
+        .encode(x=x, y=y, tooltip=total_tooltip)
+    )
+    if data.empty:
+        return dashed
+
     color = alt.Color(
         f"{GROUP_COLUMN}:N",
         title=legend_title,
         scale=alt.Scale(domain=order, range=group_colors(order, by)),
         sort=order,
     )
-    x = alt.X(f"{MONTH_COLUMN}:T", title="Maand")
-    y = alt.Y(f"{COUNT_COLUMN}:Q", title="Aantal boeken", axis=alt.Axis(tickMinStep=1))
     tooltip = [
         alt.Tooltip(f"{MONTH_COLUMN}:T", format="%Y-%m", title="Maand"),
         GROUP_COLUMN,
         COUNT_COLUMN,
     ]
-    total = data.groupby(MONTH_COLUMN, as_index=False)[COUNT_COLUMN].sum()
-    total[GROUP_COLUMN] = "Totaal"
     # Clicking a legend entry isolates that group (click again to show all);
     # shift-click adds more groups. The dashed total stays visible.
     pick = alt.selection_point(fields=[GROUP_COLUMN], bind="legend")
@@ -71,11 +92,6 @@ def month_chart(data: pandas.DataFrame, order: List[str], by: str, legend_title:
             opacity=alt.condition(pick, alt.value(1), alt.value(0.1)),
         )
         .add_params(pick)
-    )
-    dashed = (
-        alt.Chart(total)
-        .mark_line(strokeDash=[6, 4], color="#444444")
-        .encode(x=x, y=y, tooltip=tooltip)
     )
     return lines + dashed
 
@@ -97,22 +113,30 @@ def render_plots_page(state) -> None:
     left, right = st.columns(2)
     legend_title = left.radio("Groepeer op", list(GROUPINGS), horizontal=True)
     by = GROUPINGS[legend_title]
-    top_n = 5
+
+    selected: List[str] = []
     if by == ORIGIN_COLUMN:
-        top_n = right.slider(
-            "Aantal herkomsten apart tonen",
-            min_value=2,
-            max_value=10,
-            value=5,
-            help="De overige herkomsten worden samengevoegd onder 'Overig'.",
+        options = origin_options(df)
+        counts = dict(options)
+        names = [name for name, _ in options]
+        selected = right.multiselect(
+            "Herkomst (kies er één of meer)",
+            options=names,
+            default=names[:DEFAULT_ORIGINS],
+            format_func=lambda name: f"{name} ({counts[name]})",
+            help="Typ om te zoeken. Tussen haakjes staat het aantal boeken. "
+            "Een boek met twee herkomsten, zoals 'Grieks & Nederlands', telt voor beide.",
+            placeholder="Kies een herkomst",
         )
 
-    data, order = books_per_month(df, by=by, top_n=top_n)
-    total = int(data[COUNT_COLUMN].sum())
-    st.subheader(f"Boeken per maand, alle jaren ({total} boeken)")
+    data, order = books_per_month(df, by=by, selected=selected)
+    total = books_per_month_total(df)
+    st.subheader(f"Boeken per maand, alle jaren ({int(total[COUNT_COLUMN].sum())} boeken in totaal)")
     st.caption(
-        "Doorgetrokken lijnen: per groep. Gestreepte lijn: totaal. "
-        "Klik op een naam in de legenda om die groep te isoleren "
-        "(klik nog eens om alles te tonen, shift-klik om meer groepen te kiezen)."
+        "Gestreepte lijn: alle gelezen boeken, ook als ze niet bij de gekozen groepen horen. "
+        "Doorgetrokken lijnen: de gekozen groepen. Klik op een naam in de legenda om die "
+        "groep te isoleren (klik nog eens om alles te tonen, shift-klik om meer groepen te kiezen)."
     )
-    st.altair_chart(month_chart(data, order, by, legend_title), width="stretch")
+    if by == ORIGIN_COLUMN and not selected:
+        st.info("Kies hierboven een of meer herkomsten om ze met het totaal te vergelijken.")
+    st.altair_chart(month_chart(data, total, order, by, legend_title), width="stretch")

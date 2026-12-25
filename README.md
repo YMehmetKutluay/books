@@ -18,8 +18,10 @@ The interface is in Dutch, because the reading log is.
   they are easy to fix in the sheet. Rows that appear twice (same title, author
   and date) are reported but kept.
 - **Plots reading over time.** The *Grafieken* page shows books per month across
-  all years as lines, grouped by author gender or author origin (`Herkomst`),
-  with a dashed line for the total.
+  all years as lines. Group them by author gender, or pick any author origins
+  (`Herkomst`) from a dropdown. A dashed line always shows all books read, to
+  compare the chosen groups with the whole log. Clicking a legend entry isolates
+  that group.
 
 ## How it works
 
