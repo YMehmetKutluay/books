@@ -96,22 +96,32 @@ def test_group_colors_handles_more_groups_than_palette_colors():
     assert colors[0] == colors[len(PALETTE)]  # cycles instead of failing
 
 
-def test_origin_share_layers_add_up_to_total_per_month():
-    from src.plot_data import books_per_month_by_origin_share
+def test_top_origins_group_the_rest_as_overig_and_unknown_last():
+    from src.plot_data import books_per_month_top_origins
 
-    df = _df()
-    table, order = books_per_month_by_origin_share(df)
-    assert order[-1] == "Onbekend"  # unknown origin last
-    assert set(order) == {"Frans", "Nederlands", "Grieks", "Onbekend"}
-    per_month = table.groupby("Maand")["Boeken"].sum()
-    total = books_per_month_total(df).set_index("Maand")["Boeken"]
-    assert per_month.round(9).equals(total.astype(float).round(9))
+    df = _df()  # Frans 2, Nederlands 2, Grieks 1 (shared with Nederlands), 1 unknown
+    table, order = books_per_month_top_origins(df, top_n=1)
+    assert order == ["Frans", "Overig", "Onbekend"]
+    assert table.groupby("Groep")["Boeken"].sum().to_dict() == {"Frans": 2, "Overig": 2, "Onbekend": 1}
+    # the book "Grieks & Nederlands" has no top origin: it counts once in Overig
     nov = table[table.Maand == "2020-11-01"].set_index("Groep")["Boeken"]
-    assert nov["Grieks"] == 0.5 and nov["Nederlands"] == 0.5
+    assert nov["Overig"] == 1
 
 
-def test_origin_share_empty():
-    from src.plot_data import books_per_month_by_origin_share
+def test_top_origins_book_with_top_and_other_origin_counts_in_both():
+    from src.plot_data import books_per_month_top_origins
+
+    df = pd.DataFrame(
+        {"Datum": pd.to_datetime(["2021-01-01", "2021-01-02"]), "Gender": ["m", "m"],
+         "Herkomst": ["Frans", "Frans & Grieks"]}
+    )
+    table, order = books_per_month_top_origins(df, top_n=1)
+    assert order == ["Frans", "Overig"]
+    assert table.groupby("Groep")["Boeken"].sum().to_dict() == {"Frans": 2, "Overig": 1}
+
+
+def test_top_origins_empty():
+    from src.plot_data import books_per_month_top_origins
 
     empty = pd.DataFrame({"Datum": pd.to_datetime([None]), "Gender": ["m"], "Herkomst": ["x"]})
-    assert books_per_month_by_origin_share(empty)[0].empty
+    assert books_per_month_top_origins(empty)[0].empty

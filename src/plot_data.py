@@ -14,6 +14,7 @@ COUNT_COLUMN = "Boeken"
 MONTH_COLUMN = "Maand"
 
 UNKNOWN = "Onbekend"
+OTHER = "Overig"
 GENDER_ORDER = ["Vrouw", "Man", UNKNOWN]
 # A book with several origins is written like "Grieks & Nederlands".
 ORIGIN_SEPARATOR = "&"
@@ -138,41 +139,45 @@ def books_per_month(
     if by == ORIGIN_COLUMN:
         data = data.explode(GROUP_COLUMN)
         data = data.loc[data[GROUP_COLUMN].isin(order)]
+    return _monthly_table(data, months, order), order
+
+
+def _monthly_table(
+    data: pandas.DataFrame, months: pandas.DatetimeIndex, order: List[str]
+) -> pandas.DataFrame:
+    """Count rows per month and group, with 0 for every missing combination."""
     counts = data.groupby([MONTH_COLUMN, GROUP_COLUMN]).size()
     grid = pandas.MultiIndex.from_product(
         [months, order], names=[MONTH_COLUMN, GROUP_COLUMN]
     )
-    table = counts.reindex(grid, fill_value=0).rename(COUNT_COLUMN).reset_index()
-    return table, order
+    return counts.reindex(grid, fill_value=0).rename(COUNT_COLUMN).reset_index()
 
 
-def books_per_month_by_origin_share(df: pandas.DataFrame) -> Tuple[pandas.DataFrame, List[str]]:
-    """Books per month for every origin, each book divided over its origins.
+def books_per_month_top_origins(
+    df: pandas.DataFrame, top_n: int = 3
+) -> Tuple[pandas.DataFrame, List[str]]:
+    """Books per month for the ``top_n`` most read origins, the rest as 'Overig'.
 
-    A book with two origins counts as 0.5 for each, and a book without an
-    origin counts for 'Onbekend', so that the origins of a month add up to the
-    number of books read that month. Every month from first to last book is
-    included for every origin (0 where none). Returns the table (columns
-    ``Maand``, ``Groep``, ``Boeken``) and the group order: most books first,
-    'Onbekend' last.
+    A book counts once per group: a book whose origins are all outside the top
+    counts once in 'Overig'. Books without an origin form 'Onbekend'. Groups
+    are ordered: top origins (most books first), 'Overig', 'Onbekend'; only
+    groups that occur are returned. Columns: ``Maand``, ``Groep``, ``Boeken``.
     """
     data = df.loc[df[DATE_COLUMN].notna()].copy()
     empty = pandas.DataFrame(columns=[MONTH_COLUMN, GROUP_COLUMN, COUNT_COLUMN])
     if data.empty:
         return empty, []
-    data[GROUP_COLUMN] = _origin_lists(data[ORIGIN_COLUMN])
-    data[COUNT_COLUMN] = 1.0 / data[GROUP_COLUMN].map(len)
-    data[MONTH_COLUMN] = _month_start(data[DATE_COLUMN])
-    data = data.explode(GROUP_COLUMN)
+    top = [name for name, _ in origin_options(df)[:top_n]]
 
-    totals = data.groupby(GROUP_COLUMN)[COUNT_COLUMN].sum()
-    order = sorted(
-        totals.index,
-        key=lambda g: (g == UNKNOWN, -totals[g], g.casefold()),
-    )
-    counts = data.groupby([MONTH_COLUMN, GROUP_COLUMN])[COUNT_COLUMN].sum()
-    grid = pandas.MultiIndex.from_product(
-        [_months(data), order], names=[MONTH_COLUMN, GROUP_COLUMN]
-    )
-    table = counts.reindex(grid, fill_value=0.0).rename(COUNT_COLUMN).reset_index()
-    return table, order
+    def regroup(parts: List[str]) -> List[str]:
+        return list(
+            dict.fromkeys(p if p in top or p == UNKNOWN else OTHER for p in parts)
+        )
+
+    data[GROUP_COLUMN] = _origin_lists(data[ORIGIN_COLUMN]).map(regroup)
+    data = data.explode(GROUP_COLUMN)
+    present = set(data[GROUP_COLUMN])
+    order = [g for g in top + [OTHER, UNKNOWN] if g in present]
+    data[MONTH_COLUMN] = _month_start(data[DATE_COLUMN])
+    return _monthly_table(data, _months(data), order), order
+
