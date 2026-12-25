@@ -262,7 +262,7 @@ class TestReferenceErrors:
         err = excinfo.value
         assert err.source == "google_sheets"
         # Guidance points at checking the link/ID and access.
-        assert "access" in err.message.lower()
+        assert "toegang" in err.message.lower()
 
     def test_permission_denied_403_treated_as_reference_error(self) -> None:
         client = _StubSheetsClient(open_error=_StubApiError(403))
@@ -308,7 +308,7 @@ class TestTransientErrors:
         err = excinfo.value
         assert err.source == "google_sheets"
         # Retry prompt language distinguishes transient from access errors.
-        assert "try" in err.message.lower()
+        assert "probeer" in err.message.lower()
 
     def test_transient_read_values_failure_prompts_retry(self) -> None:
         worksheet = _StubWorksheet(error=_StubApiError(503))
@@ -324,7 +324,7 @@ class TestTransientErrors:
 
         err = excinfo.value
         assert err.source == "google_sheets"
-        assert "try" in err.message.lower()
+        assert "probeer" in err.message.lower()
 
     def test_transient_and_reference_errors_have_distinct_messages(self) -> None:
         transient_client = _StubSheetsClient(open_error=_StubApiError(500))

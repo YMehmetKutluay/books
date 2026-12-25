@@ -46,7 +46,7 @@ class TestSelectorNormalization:
         assert normalize_source_key("Google Sheets") == "google_sheets"
 
     def test_excel_label_maps_to_excel_key(self) -> None:
-        assert normalize_source_key("Excel upload") == "excel"
+        assert normalize_source_key("Excel-upload") == "excel"
 
     def test_labels_and_keys_round_trip(self) -> None:
         for label in source_labels():
@@ -55,7 +55,7 @@ class TestSelectorNormalization:
 
     def test_exactly_two_labels_offered(self) -> None:
         labels = source_labels()
-        assert labels == ["Google Sheets", "Excel upload"]
+        assert labels == ["Google Sheets", "Excel-upload"]
         assert len(labels) == 2
 
     def test_unknown_label_raises_value_error(self) -> None:
@@ -143,23 +143,23 @@ class TestLoadStatusMessage:
     def test_idle_message(self) -> None:
         """Requirement 1.5: idle indicates no data has been loaded yet."""
         message = load_status_message("idle")
-        assert "No data loaded yet" in message
+        assert "Nog geen gegevens" in message
 
     def test_in_progress_message(self) -> None:
         """Requirement 1.3: an in-progress load has a visible loading status."""
         message = load_status_message("in_progress")
-        assert "Loading" in message
+        assert "laden" in message
 
     def test_success_message_includes_row_count(self) -> None:
         """Requirement 1.4: success includes the Data_Row count."""
         message = load_status_message("success", 42)
         assert "42" in message
-        assert "rows" in message
+        assert "rijen" in message
 
     def test_success_message_uses_singular_for_one_row(self) -> None:
         message = load_status_message("success", 1)
-        assert "1 row" in message
-        assert "rows" not in message
+        assert "1 rij" in message
+        assert "rijen" not in message
 
     def test_success_message_for_zero_rows(self) -> None:
         """Requirement 7.5: zero rows is a success reporting a count of 0."""
@@ -200,5 +200,5 @@ class TestEmptyDatasetPath:
         assert is_empty_dataset(pd.DataFrame({"Title": ["Dune"]})) is False
 
     def test_empty_dataset_message_is_no_records_found(self) -> None:
-        assert "No records found" in EMPTY_DATASET_MESSAGE
-        assert "0 rows" in EMPTY_DATASET_MESSAGE
+        assert "Geen boeken gevonden" in EMPTY_DATASET_MESSAGE
+        assert "0 rijen" in EMPTY_DATASET_MESSAGE

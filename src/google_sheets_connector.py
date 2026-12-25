@@ -106,8 +106,7 @@ class GoogleSheetsConnector:
             raise
         except Exception as exc:
             raise ConnectorError(
-                "Could not start the Google sign-in. Please try connecting "
-                "your Google account again.",
+                "Kon de Google-aanmelding niet starten. Probeer je Google-account opnieuw te verbinden.",
                 source=_SOURCE,
             ) from exc
         return authorization_url, state
@@ -139,8 +138,7 @@ class GoogleSheetsConnector:
                 exc,
             )
             raise ConnectorError(
-                "Google sign-in did not complete. Please try connecting your "
-                "Google account again.",
+                "Google-aanmelding is niet voltooid. Probeer je Google-account opnieuw te verbinden.",
                 source=_SOURCE,
             ) from exc
 
@@ -187,8 +185,7 @@ class GoogleSheetsConnector:
             raise
         except Exception as exc:  # pragma: no cover - defensive
             raise ConnectorError(
-                "Could not start the Google sign-in. Please try connecting "
-                "your Google account again.",
+                "Kon de Google-aanmelding niet starten. Probeer je Google-account opnieuw te verbinden.",
                 source=_SOURCE,
             ) from exc
 
@@ -212,8 +209,7 @@ class GoogleSheetsConnector:
             # Consent has not completed (or was denied). Leave prior state
             # untouched and surface a friendly prompt (Requirement 7.1).
             raise ConnectorError(
-                "Connect your Google account to continue. This app requests "
-                "read-only access to your Google Sheets and nothing more.",
+                "Verbind je Google-account om door te gaan. Deze app vraagt alleen-lezen toegang tot je Google Sheets en niets meer.",
                 source=_SOURCE,
             )
 
@@ -221,8 +217,7 @@ class GoogleSheetsConnector:
         if READ_ONLY_SHEETS_SCOPE not in granted:
             # User denied the read-only scope; do not treat as authenticated.
             raise ConnectorError(
-                "Read-only access to Google Sheets was not granted. Please "
-                "connect your Google account and allow read-only access.",
+                "Alleen-lezen toegang tot Google Sheets is niet verleend. Verbind je Google-account en sta alleen-lezen toegang toe.",
                 source=_SOURCE,
             )
 
@@ -300,15 +295,14 @@ class GoogleSheetsConnector:
             or READ_ONLY_SHEETS_SCOPE not in self._granted_scopes
         ):
             raise ConnectorError(
-                "Connect your Google account to continue. This app requests "
-                "read-only access to your Google Sheets and nothing more.",
+                "Verbind je Google-account om door te gaan. Deze app vraagt alleen-lezen toegang tot je Google Sheets en niets meer.",
                 source=_SOURCE,
             )
 
         ref = (self._spreadsheet_ref or "").strip()
         if not ref:
             raise ConnectorError(
-                "Enter a Google Sheets link or ID to load.",
+                "Vul een link of ID van een Google Sheet in om te laden.",
                 source=_SOURCE,
             )
 
@@ -336,14 +330,13 @@ class GoogleSheetsConnector:
             or READ_ONLY_SHEETS_SCOPE not in self._granted_scopes
         ):
             raise ConnectorError(
-                "Connect your Google account to continue. This app requests "
-                "read-only access to your Google Sheets and nothing more.",
+                "Verbind je Google-account om door te gaan. Deze app vraagt alleen-lezen toegang tot je Google Sheets en niets meer.",
                 source=_SOURCE,
             )
         ref = (self._spreadsheet_ref or "").strip()
         if not ref:
             raise ConnectorError(
-                "Enter a Google Sheets link or ID to load.", source=_SOURCE
+                "Vul een link of ID van een Google Sheet in om te laden.", source=_SOURCE
             )
         client = self._get_client()
         spreadsheet = self._open_spreadsheet(client, ref)
@@ -352,13 +345,11 @@ class GoogleSheetsConnector:
         except Exception as exc:
             if _is_transient_error(exc):
                 raise ConnectorError(
-                    "The sheet could not be read at this time. Please try "
-                    "again.",
+                    "Het sheet kon nu niet worden gelezen. Probeer het opnieuw.",
                     source=_SOURCE,
                 ) from exc
             raise ConnectorError(
-                "That Google Sheet could not be read. Check the link or ID and "
-                "confirm the signed-in account has access to it.",
+                "Dat Google Sheet kon niet worden gelezen. Controleer de link of het ID en of het ingelogde account toegang heeft.",
                 source=_SOURCE,
             ) from exc
         result: "dict[str, pandas.DataFrame]" = {}
@@ -376,8 +367,7 @@ class GoogleSheetsConnector:
                 self._client = self._client_factory(self._credentials)
             except Exception as exc:  # pragma: no cover - defensive
                 raise ConnectorError(
-                    "Could not connect to Google Sheets right now. Please try "
-                    "again.",
+                    "Kon nu geen verbinding maken met Google Sheets. Probeer het opnieuw.",
                     source=_SOURCE,
                 ) from exc
         return self._client
@@ -396,13 +386,11 @@ class GoogleSheetsConnector:
             # transient read failure so the app can guide vs. prompt-retry.
             if _is_transient_error(exc):
                 raise ConnectorError(
-                    "The sheet could not be read at this time. Please try "
-                    "again.",
+                    "Het sheet kon nu niet worden gelezen. Probeer het opnieuw.",
                     source=_SOURCE,
                 ) from exc
             raise ConnectorError(
-                "That Google Sheet could not be read. Check the link or ID and "
-                "confirm the signed-in account has access to it.",
+                "Dat Google Sheet kon niet worden gelezen. Controleer de link of het ID en of het ingelogde account toegang heeft.",
                 source=_SOURCE,
             ) from exc
 
@@ -420,13 +408,11 @@ class GoogleSheetsConnector:
         except Exception as exc:
             if _is_transient_error(exc):
                 raise ConnectorError(
-                    "The sheet could not be read at this time. Please try "
-                    "again.",
+                    "Het sheet kon nu niet worden gelezen. Probeer het opnieuw.",
                     source=_SOURCE,
                 ) from exc
             raise ConnectorError(
-                "That worksheet could not be read. Check the worksheet name and "
-                "confirm the signed-in account has access to the sheet.",
+                "Dat tabblad kon niet worden gelezen. Controleer de naam van het tabblad en of het ingelogde account toegang heeft tot het sheet.",
                 source=_SOURCE,
             ) from exc
 
@@ -438,13 +424,11 @@ class GoogleSheetsConnector:
         except Exception as exc:
             if _is_transient_error(exc):
                 raise ConnectorError(
-                    "The sheet could not be read at this time. Please try "
-                    "again.",
+                    "Het sheet kon nu niet worden gelezen. Probeer het opnieuw.",
                     source=_SOURCE,
                 ) from exc
             raise ConnectorError(
-                "That Google Sheet could not be read. Check the link or ID and "
-                "confirm the signed-in account has access to it.",
+                "Dat Google Sheet kon niet worden gelezen. Controleer de link of het ID en of het ingelogde account toegang heeft.",
                 source=_SOURCE,
             ) from exc
         return list(values or [])
@@ -463,8 +447,7 @@ class GoogleSheetsConnector:
                 secrets = st.secrets
             except Exception as exc:
                 raise ConnectorError(
-                    "Google sign-in is not configured. The Google OAuth "
-                    "credentials are missing.",
+                    "Google-aanmelding is niet geconfigureerd. De Google OAuth-gegevens ontbreken.",
                     source=_SOURCE,
                 ) from exc
 
@@ -475,15 +458,13 @@ class GoogleSheetsConnector:
             redirect_uri = google_oauth["redirect_uri"]
         except Exception as exc:
             raise ConnectorError(
-                "Google sign-in is not configured. The Google OAuth "
-                "credentials are missing or incomplete.",
+                "Google-aanmelding is niet geconfigureerd. De Google OAuth-gegevens ontbreken of zijn onvolledig.",
                 source=_SOURCE,
             ) from exc
 
         if not client_id or not client_secret:
             raise ConnectorError(
-                "Google sign-in is not configured. The Google OAuth "
-                "credentials are missing or incomplete.",
+                "Google-aanmelding is niet geconfigureerd. De Google OAuth-gegevens ontbreken of zijn onvolledig.",
                 source=_SOURCE,
             )
 
@@ -504,12 +485,12 @@ class GoogleSheetsConnector:
             return None
         if not isinstance(spreadsheet_ref, str):
             raise ConnectorError(
-                "The spreadsheet reference must be text.", source=_SOURCE
+                "De verwijzing naar het sheet moet tekst zijn.", source=_SOURCE
             )
         if len(spreadsheet_ref) > MAX_SPREADSHEET_REF_LEN:
             raise ConnectorError(
-                "The spreadsheet reference is too long "
-                f"(maximum {MAX_SPREADSHEET_REF_LEN} characters).",
+                "De verwijzing naar het sheet is te lang "
+                f"(maximaal {MAX_SPREADSHEET_REF_LEN} tekens).",
                 source=_SOURCE,
             )
         return spreadsheet_ref
@@ -520,12 +501,12 @@ class GoogleSheetsConnector:
             return None
         if not isinstance(worksheet, str):
             raise ConnectorError(
-                "The worksheet name must be text.", source=_SOURCE
+                "De naam van het tabblad moet tekst zijn.", source=_SOURCE
             )
         if len(worksheet) > MAX_WORKSHEET_NAME_LEN:
             raise ConnectorError(
-                "The worksheet name is too long "
-                f"(maximum {MAX_WORKSHEET_NAME_LEN} characters).",
+                "De naam van het tabblad is te lang "
+                f"(maximaal {MAX_WORKSHEET_NAME_LEN} tekens).",
                 source=_SOURCE,
             )
         return worksheet

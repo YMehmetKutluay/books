@@ -22,7 +22,7 @@ from .connectors import ConnectorError
 # Accepted Excel file extensions, surfaced in friendly error messages.
 ACCEPTED_EXTENSIONS = (".xlsx", ".xls")
 
-_ACCEPTED_FORMATS_TEXT = " or ".join(ACCEPTED_EXTENSIONS)
+_ACCEPTED_FORMATS_TEXT = " of ".join(ACCEPTED_EXTENSIONS)
 
 
 class ExcelUploadConnector:
@@ -73,8 +73,8 @@ class ExcelUploadConnector:
         """
         if self._uploaded_file is None:
             raise ConnectorError(
-                "No file uploaded. Please upload an Excel file "
-                f"({_ACCEPTED_FORMATS_TEXT}) to load your data.",
+                "Geen bestand geüpload. Upload een Excel-bestand "
+                f"({_ACCEPTED_FORMATS_TEXT}) om je gegevens te laden.",
                 source="excel",
             )
 
@@ -92,9 +92,9 @@ class ExcelUploadConnector:
             df = pandas.read_excel(self._uploaded_file, sheet_name=sheet_name)
         except Exception as exc:  # noqa: BLE001 - normalize to typed error
             raise ConnectorError(
-                "The uploaded file could not be read as Excel. "
-                f"Accepted formats are {_ACCEPTED_FORMATS_TEXT}. "
-                "Please upload a valid Excel workbook.",
+                "Het geüploade bestand kon niet als Excel worden gelezen. "
+                f"Toegestane formaten zijn {_ACCEPTED_FORMATS_TEXT}. "
+                "Upload een geldig Excel-bestand.",
                 source="excel",
             ) from exc
 
@@ -103,9 +103,9 @@ class ExcelUploadConnector:
         # single worksheet's DataFrame.
         if isinstance(df, dict):
             raise ConnectorError(
-                "The uploaded file could not be read as Excel. "
-                f"Accepted formats are {_ACCEPTED_FORMATS_TEXT}. "
-                "Please upload a valid Excel workbook.",
+                "Het geüploade bestand kon niet als Excel worden gelezen. "
+                f"Toegestane formaten zijn {_ACCEPTED_FORMATS_TEXT}. "
+                "Upload een geldig Excel-bestand.",
                 source="excel",
             )
 

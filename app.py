@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 SourceKey = Literal["google_sheets", "excel"]
 
-PAGE_TITLE = "Book Dashboard"
+PAGE_TITLE = "Boekendashboard"
 PAGE_ICON = "📚"
 PAGE_LAYOUT = "wide"
 
@@ -37,7 +37,7 @@ PAGE_LAYOUT = "wide"
 # is the default active source (Requirement 2.3).
 SOURCE_OPTIONS: "tuple[tuple[str, SourceKey], ...]" = (
     ("Google Sheets", "google_sheets"),
-    ("Excel upload", "excel"),
+    ("Excel-upload", "excel"),
 )
 
 # Human-readable label -> source key, and the reverse, derived from the single
@@ -104,25 +104,24 @@ def load_status_message(
             non-negative ``row_count``.
     """
     if status == "idle":
-        return "No data loaded yet. Choose a source and load your reading log."
+        return "Nog geen gegevens geladen. Kies een bron en laad je leeslogboek."
     if status == "in_progress":
-        return "Loading your data…"
+        return "Gegevens laden…"
     if status == "success":
         if row_count is None or row_count < 0:
             raise ValueError("success status requires a non-negative row_count")
-        noun = "row" if row_count == 1 else "rows"
-        return f"Loaded successfully — {row_count} {noun}."
+        noun = "rij" if row_count == 1 else "rijen"
+        return f"Succesvol geladen — {row_count} {noun}."
     raise ValueError(f"Unknown load status: {status!r}")
 
 
 # Fallback guidance appended to error messages by source when the connector's
 # own message does not already provide actionable next steps.
 _GOOGLE_GUIDANCE = (
-    "Connect your Google account and grant read-only access to your Sheets, "
-    "then check that the sheet link/ID is correct and shared with that account."
+    "Verbind je Google-account en geef alleen-lezen toegang tot je spreadsheets. Controleer daarna of de link of het ID van het sheet klopt en met dat account is gedeeld."
 )
 _EXCEL_GUIDANCE = (
-    "Upload a valid Excel workbook (.xlsx or .xls) and try again."
+    "Upload een geldig Excel-bestand (.xlsx of .xls) en probeer het opnieuw."
 )
 
 
@@ -144,15 +143,15 @@ def friendly_connector_message(error: "ConnectorError") -> str:
         return message
     source = getattr(error, "source", None)
     if source == "excel":
-        return f"The data could not be loaded. {_EXCEL_GUIDANCE}"
+        return f"De gegevens konden niet worden geladen. {_EXCEL_GUIDANCE}"
     if source == "google_sheets":
-        return f"The data could not be loaded. {_GOOGLE_GUIDANCE}"
-    return "The data could not be loaded. Please check your source and try again."
+        return f"De gegevens konden niet worden geladen. {_GOOGLE_GUIDANCE}"
+    return "De gegevens konden niet worden geladen. Controleer je bron en probeer het opnieuw."
 
 
 # User-facing message shown when a load succeeds but the source has zero
 # Data_Rows (Requirement 7.5).
-EMPTY_DATASET_MESSAGE = "No records found — the source loaded successfully but has 0 rows."
+EMPTY_DATASET_MESSAGE = "Geen boeken gevonden — de bron is geladen, maar bevat 0 rijen."
 
 
 def is_empty_dataset(df: "pandas.DataFrame") -> bool:
@@ -373,11 +372,11 @@ def render_source_selector() -> str:
     default_index = labels.index(label_for_source(current_key))
 
     selected_label = st.radio(
-        "Data source",
+        "Gegevensbron",
         options=labels,
         index=default_index,
         horizontal=True,
-        help="Choose where your reading log comes from.",
+        help="Kies waar je leeslogboek vandaan komt.",
     )
     selected_key = normalize_source_key(selected_label)
 
@@ -413,11 +412,9 @@ def render_dataframe_preview(df: "pandas.DataFrame") -> None:
 
     preview, row_count, column_count = dataframe_preview(df)
 
-    row_noun = "row" if row_count == 1 else "rows"
-    col_noun = "column" if column_count == 1 else "columns"
     col1, col2 = st.columns(2)
-    col1.metric("Rows", f"{row_count:,}", help=f"Data rows in the loaded dataset ({row_count} {row_noun}).")
-    col2.metric("Columns", f"{column_count:,}", help=f"Columns in the loaded dataset ({column_count} {col_noun}).")
+    col1.metric("Rijen", f"{row_count:,}", help="Aantal boeken (rijen) in de geladen gegevens.")
+    col2.metric("Kolommen", f"{column_count:,}", help="Aantal kolommen in de geladen gegevens.")
 
     st.dataframe(
         format_dates_for_display(preview),
@@ -427,7 +424,7 @@ def render_dataframe_preview(df: "pandas.DataFrame") -> None:
 
     if row_count > PREVIEW_ROW_LIMIT:
         st.caption(
-            f"Showing the first {PREVIEW_ROW_LIMIT} of {row_count:,} rows."
+            f"De eerste {PREVIEW_ROW_LIMIT} van {row_count:,} rijen worden getoond."
         )
 
 
@@ -485,16 +482,16 @@ def _render_excel_source(state) -> None:
     from src.excel_connector import ACCEPTED_EXTENSIONS, ExcelUploadConnector
 
     uploaded = st.file_uploader(
-        "Upload your Excel workbook",
+        "Upload je Excel-bestand",
         type=[ext.lstrip(".") for ext in ACCEPTED_EXTENSIONS],
         accept_multiple_files=False,
-        help="Accepted formats: .xlsx or .xls (kept only in this session).",
+        help="Toegestane formaten: .xlsx of .xls (alleen bewaard tijdens deze sessie).",
     )
     # Keep the prerequisite in session memory only (Requirement 9.2).
     state[STATE_EXCEL_UPLOADED_FILE] = uploaded
 
     connector = ExcelUploadConnector(uploaded_file=uploaded)
-    if st.button("Load Excel data", disabled=not connector.is_ready()):
+    if st.button("Excel-gegevens laden", disabled=not connector.is_ready()):
         state[STATE_LOAD_STATUS] = "in_progress"
         _handle_load(state, connector)
 
@@ -543,8 +540,7 @@ def handle_google_oauth_callback(state, query_params) -> bool:
     expected_state = state.get(STATE_GS_OAUTH_STATE)
     if expected_state and returned_state and returned_state != expected_state:
         st.error(
-            "Google sign-in could not be verified (state mismatch). Please try "
-            "connecting your Google account again."
+            "Google-aanmelding kon niet worden geverifieerd (state komt niet overeen). Probeer je Google-account opnieuw te verbinden."
         )
         # Clear the query params so a rerun doesn't reprocess a stale callback.
         st.query_params.clear()
@@ -568,7 +564,7 @@ def handle_google_oauth_callback(state, query_params) -> bool:
     state[STATE_GS_OAUTH_STATE] = None
     # Clean the URL so refreshes don't attempt to reuse the one-time code.
     st.query_params.clear()
-    st.success("Connected to your Google account (read-only Sheets access).")
+    st.success("Verbonden met je Google-account (alleen-lezen toegang tot Google Sheets).")
     return True
 
 
@@ -577,14 +573,14 @@ def _render_google_source(state, credentials_available: bool) -> None:
     import streamlit as st
 
     spreadsheet_ref = st.text_input(
-        "Google Sheets link or ID",
+        "Link of ID van het Google Sheet",
         value=state.get(STATE_GS_SPREADSHEET_REF) or "",
-        help="Paste the sheet URL or its ID.",
+        help="Plak de link van het sheet of het ID.",
     )
     worksheet = st.text_input(
-        "Worksheet name (optional)",
+        "Naam van het tabblad (optioneel)",
         value=state.get(STATE_GS_WORKSHEET) or "",
-        help="Leave blank to read ALL tabs and combine them on their common columns.",
+        help="Laat leeg om ALLE tabbladen te lezen en samen te voegen op de gemeenschappelijke kolommen.",
     )
     state[STATE_GS_SPREADSHEET_REF] = spreadsheet_ref or None
     state[STATE_GS_WORKSHEET] = worksheet or None
@@ -595,10 +591,9 @@ def _render_google_source(state, credentials_available: bool) -> None:
     if not authenticated:
         # Step 1: send the user to Google for consent (read-only scope only).
         st.caption(
-            "Sign in with your Google account to grant read-only access to your "
-            "Google Sheets. The app never requests write access."
+            "Meld je aan met je Google-account om alleen-lezen toegang tot je Google Sheets te geven. De app vraagt nooit schrijftoegang."
         )
-        if credentials_available and st.button("Connect Google account"):
+        if credentials_available and st.button("Google-account verbinden"):
             try:
                 auth_url, oauth_state = connector.build_auth_url()
                 state[STATE_GS_OAUTH_STATE] = oauth_state
@@ -607,15 +602,15 @@ def _render_google_source(state, credentials_available: bool) -> None:
             else:
                 # Present the consent link. A direct anchor keeps the flow
                 # working even where programmatic redirects are restricted.
-                st.link_button("Continue to Google sign-in", auth_url)
+                st.link_button("Verder naar Google-aanmelding", auth_url)
                 st.caption(
-                    "You'll return here automatically after granting access."
+                    "Na het geven van toegang kom je automatisch terug in de app."
                 )
         return
 
     # Step 2: authenticated — allow loading the chosen sheet.
-    st.success("Google account connected (read-only). Choose a sheet to load.")
-    if st.button("Load Google Sheet"):
+    st.success("Google-account verbonden (alleen lezen). Kies een sheet om te laden.")
+    if st.button("Google Sheet laden"):
         state[STATE_LOAD_STATUS] = "in_progress"
         try:
             connector.set_reference(
@@ -720,7 +715,7 @@ def _data_page() -> None:
     import streamlit as st
 
     st.title(f"{PAGE_ICON} {PAGE_TITLE}")
-    st.caption("Load and preview your reading log.")
+    st.caption("Laad en bekijk je leeslogboek.")
 
     selected_source = render_source_selector()
 
@@ -734,10 +729,7 @@ def _data_page() -> None:
         credentials_available = oauth_credentials_available(secrets)
         if not credentials_available:
             st.error(
-                "Google sign-in is not configured. The Google OAuth client "
-                "credentials are missing or unreadable from Streamlit secrets, "
-                "so the Google connection is unavailable. Configure them in "
-                "Streamlit secrets to use Google Sheets, or choose Excel upload."
+                "Google-aanmelding is niet geconfigureerd. De OAuth-gegevens van Google ontbreken of zijn niet leesbaar in de Streamlit-secrets, dus de Google-koppeling is niet beschikbaar. Stel ze in via de Streamlit-secrets om Google Sheets te gebruiken, of kies Excel-upload."
             )
         _render_google_source(st.session_state, credentials_available)
     else:
