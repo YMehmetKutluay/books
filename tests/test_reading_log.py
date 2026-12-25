@@ -62,3 +62,22 @@ def test_dropped_columns_with_data_are_reported():
     m.loc[0, "Taal"] = "Frans"
     _, warnings = combine_tabs({"Blad1": m, "2021": _year()})
     assert any("Taal" in w for w in warnings)
+
+
+def test_out_of_range_dates_are_flagged_with_tab_and_row_and_excluded():
+    y = _year()
+    y.loc[1] = ["Oud boek", "Iemand", "5-5-1050", "v", "Frans"]
+    y.loc[2] = ["Toekomst", "Iemand", "5-5-2999", "v", "Frans"]
+    df, warnings = combine_tabs({"2021": y})
+    assert df["Datum"].isna().sum() == 2
+    text = " ".join(warnings)
+    assert "tabblad '2021', rij 3" in text and "Oud boek" in text and "5-5-1050" in text
+    assert "rij 4" in text and "Toekomst" in text
+
+
+def test_unreadable_date_names_its_row_and_helper_columns_are_removed():
+    y = _year()
+    y.loc[1] = ["Raar", "Iemand", "geen datum", "v", "Frans"]
+    df, warnings = combine_tabs({"2021": y})
+    assert list(df.columns) == ["Titel", "Auteur", "Datum", "Gender", "Herkomst"]
+    assert any("rij 3" in w and "Raar" in w and "geen datum" in w for w in warnings)
