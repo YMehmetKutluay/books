@@ -591,16 +591,16 @@ def _render_google_source(state, credentials_available: bool) -> None:
         st.caption(
             "Meld je aan met je Google-account om alleen-lezen toegang tot je Google Sheets te geven. De app vraagt nooit schrijftoegang."
         )
-        if credentials_available and st.button("Google-account verbinden"):
+        if credentials_available:
+            # Building the sign-in link needs no request to Google, so it is
+            # created right away and shown as one link button.
             try:
                 auth_url, oauth_state = connector.build_auth_url()
                 state[STATE_GS_OAUTH_STATE] = oauth_state
             except ConnectorError as error:
                 st.error(friendly_connector_message(error))
             else:
-                # Present the consent link. A direct anchor keeps the flow
-                # working even where programmatic redirects are restricted.
-                st.link_button("Verder naar Google-aanmelding", auth_url)
+                st.link_button("Google-account verbinden", auth_url)
                 st.caption(
                     "Na het geven van toegang kom je automatisch terug in de app."
                 )
