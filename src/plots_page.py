@@ -19,6 +19,8 @@ from src.plot_data import (
     UNKNOWN,
     books_per_month,
     books_per_month_top_origins,
+    books_per_period,
+    PERIOD_COLUMN,
     books_per_month_total,
     origin_options,
 )
@@ -104,6 +106,43 @@ def month_chart(
     return lines + dashed
 
 
+PERIOD_CHOICES = {"Per week": "week", "Per maand": "maand", "Per jaar": "jaar"}
+PERIOD_TOOLTIP = {  # x-axis title and date format per period
+    "week": ("Week (maandag)", "%Y-%m-%d"),
+    "maand": ("Maand", "%Y-%m"),
+    "jaar": ("Jaar", "%Y"),
+}
+
+
+def period_chart(data: pandas.DataFrame, period: str) -> alt.Chart:
+    """All books per period as one line with a point per period."""
+    title, date_format = PERIOD_TOOLTIP[period]
+    return (
+        alt.Chart(data)
+        .mark_line(point=True, color="#444444")
+        .encode(
+            x=alt.X(f"{PERIOD_COLUMN}:T", title=title),
+            y=alt.Y(f"{COUNT_COLUMN}:Q", title="Aantal boeken", axis=alt.Axis(tickMinStep=1)),
+            tooltip=[
+                alt.Tooltip(f"{PERIOD_COLUMN}:T", format=date_format, title=title),
+                alt.Tooltip(f"{COUNT_COLUMN}:Q", title="Boeken"),
+            ],
+        )
+    )
+
+
+def render_overview_plot(df: pandas.DataFrame) -> None:
+    choice = st.radio("Frequentie", list(PERIOD_CHOICES), horizontal=True, key="frequentie")
+    period = PERIOD_CHOICES[choice]
+    data = books_per_period(df, period)
+    st.subheader(f"Boeken {choice.lower()}, alle jaren ({int(data[COUNT_COLUMN].sum())} boeken in totaal)")
+    st.caption(
+        "De eerste en de laatste periode kunnen onvolledig zijn, "
+        "bijvoorbeeld het lopende jaar of de lopende maand."
+    )
+    st.altair_chart(period_chart(data, period), width="stretch")
+
+
 def render_plots_page(state) -> None:
     st.title("📊 Grafieken")
     df = state.get("active_dataset")
@@ -118,6 +157,14 @@ def render_plots_page(state) -> None:
         st.warning("Geen boeken met een geldige datum gevonden.")
         return
 
+    overview_tab, groups_tab = st.tabs(["Alle boeken", "Per groep"])
+    with overview_tab:
+        render_overview_plot(df)
+    with groups_tab:
+        _render_group_plot(df, state)
+
+
+def _render_group_plot(df: pandas.DataFrame, state) -> None:
     left, right = st.columns(2)
     legend_title = left.radio("Groepeer op", list(GROUPINGS), horizontal=True)
     by = GROUPINGS[legend_title]

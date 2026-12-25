@@ -181,3 +181,30 @@ def books_per_month_top_origins(
     data[MONTH_COLUMN] = _month_start(data[DATE_COLUMN])
     return _monthly_table(data, _months(data), order), order
 
+
+
+# Period name -> (pandas period code, pandas range frequency for gap filling).
+# Weeks run Monday to Sunday and are labeled by their Monday.
+PERIODS = {"week": ("W", "W-MON"), "maand": ("M", "MS"), "jaar": ("Y", "YS")}
+PERIOD_COLUMN = "Periode"
+
+
+def books_per_period(df: pandas.DataFrame, period: str) -> pandas.DataFrame:
+    """All books per ``'week'``, ``'maand'`` or ``'jaar'`` over the whole log.
+
+    Every period from the first to the last book is included, with 0 where
+    nothing was read. ``Periode`` is the first day of the period. Columns:
+    ``Periode``, ``Boeken``.
+    """
+    if period not in PERIODS:
+        raise ValueError(f"Unknown period: {period!r}")
+    code, range_freq = PERIODS[period]
+    dates = df.loc[df[DATE_COLUMN].notna(), DATE_COLUMN]
+    if dates.empty:
+        return pandas.DataFrame(columns=[PERIOD_COLUMN, COUNT_COLUMN])
+    starts = dates.dt.to_period(code).dt.start_time.dt.normalize()
+    counts = starts.value_counts()
+    full = pandas.date_range(starts.min(), starts.max(), freq=range_freq)
+    counts = counts.reindex(full, fill_value=0)
+    out = counts.rename(COUNT_COLUMN).rename_axis(PERIOD_COLUMN).reset_index()
+    return out.sort_values(PERIOD_COLUMN, ignore_index=True)
