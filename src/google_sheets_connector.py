@@ -619,8 +619,17 @@ def _default_flow_factory(client_config: dict, scopes: List[str]) -> object:  # 
     # connector independently enforces that the read-only Sheets scope is present.
     os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
+    # Newer google-auth-oauthlib versions add a PKCE code verifier to the
+    # sign-in URL by default. Google redirects back with a new request (and
+    # possibly a new Streamlit session), so that verifier is gone when the code
+    # is exchanged and Google answers "Missing code verifier". This is a
+    # confidential web client (it authenticates with its client secret), for
+    # which PKCE is optional, so it is switched off.
     return Flow.from_client_config(
-        client_config, scopes=scopes, redirect_uri=redirect_uri
+        client_config,
+        scopes=scopes,
+        redirect_uri=redirect_uri,
+        autogenerate_code_verifier=False,
     )
 
 
