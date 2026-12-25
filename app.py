@@ -30,6 +30,9 @@ if TYPE_CHECKING:
 SourceKey = Literal["google_sheets", "excel"]
 
 PAGE_TITLE = "Boekendashboard"
+# The only tab of the Google Sheet that holds the reading log. All other tabs
+# are ignored.
+SHEET_TAB = "Blad2"
 PAGE_ICON = "📚"
 PAGE_LAYOUT = "wide"
 
@@ -577,13 +580,8 @@ def _render_google_source(state, credentials_available: bool) -> None:
         value=state.get(STATE_GS_SPREADSHEET_REF) or "",
         help="Plak de link van het sheet of het ID.",
     )
-    worksheet = st.text_input(
-        "Naam van het tabblad (optioneel)",
-        value=state.get(STATE_GS_WORKSHEET) or "",
-        help="Laat leeg om ALLE tabbladen te lezen en samen te voegen op de gemeenschappelijke kolommen.",
-    )
     state[STATE_GS_SPREADSHEET_REF] = spreadsheet_ref or None
-    state[STATE_GS_WORKSHEET] = worksheet or None
+    state[STATE_GS_WORKSHEET] = SHEET_TAB
 
     connector = _build_google_connector(state)
     authenticated = bool(state.get(STATE_GS_AUTHENTICATED))
@@ -620,25 +618,21 @@ def _render_google_source(state, credentials_available: bool) -> None:
         except ConnectorError as error:
             st.error(friendly_connector_message(error))
             return
-        if state.get(STATE_GS_WORKSHEET):
-            _handle_load(state, connector)
-        else:
-            _handle_load_all_tabs(state, connector)
+        _handle_load_reading_log(state, connector)
 
 
-def _handle_load_all_tabs(state, connector) -> None:
-    """Load every tab of the sheet and combine them on their common columns."""
+def _handle_load_reading_log(state, connector) -> None:
+    """Load the reading log tab (``SHEET_TAB``) and clean it up for the charts."""
     import streamlit as st
     from src.reading_log import combine_tabs
 
     try:
-        tabs = connector.load_all_worksheets()
+        raw = connector.load()
     except ConnectorError as error:
         st.error(friendly_connector_message(error))
         return
-    df, warnings = combine_tabs(tabs)
+    df, warnings = combine_tabs({SHEET_TAB: raw})
     apply_successful_load(state, df)
-    st.caption(f"{len(tabs)} tabbladen gelezen.")
     for warning in warnings:
         st.warning(warning)
     if is_empty_dataset(df):

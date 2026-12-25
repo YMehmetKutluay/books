@@ -148,16 +148,14 @@ def combine_tabs(
         combined[DATE_COLUMN] = parsed
         warnings.extend(_date_problems(combined, raw_dates, out_of_range))
 
-    # The same book on the same day in two tabs is the same entry (for example
-    # the general tab overlapping a year tab): keep the first occurrence.
+    # Report (but keep) rows with the same title, author and date: they may be
+    # a typing mistake, but removing them would change the log.
     dup_cols = [c for c in ("Titel", "Auteur", DATE_COLUMN) if c in combined.columns]
     if len(dup_cols) == 3:
-        before = len(combined)
-        combined = combined.drop_duplicates(subset=dup_cols).reset_index(drop=True)
-        removed = before - len(combined)
-        if removed:
+        dups = int(combined.duplicated(subset=dup_cols).sum())
+        if dups:
             warnings.append(
-                f"{removed} dubbele rij(en) verwijderd (zelfde titel, auteur en datum)."
+                f"{dups} rij(en) komen dubbel voor (zelfde titel, auteur en datum)."
             )
 
     combined = combined.drop(columns=["__tab", "__row"])

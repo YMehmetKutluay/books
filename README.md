@@ -11,14 +11,12 @@ The interface is in Dutch, because the reading log is.
 - **Reads the sheet directly from Google.** Sign in with Google (read-only
   access) and paste the sheet's link. No exports or uploads needed. An Excel
   upload is available as an alternative.
-- **Combines all tabs.** The log has one tab per year plus a general tab, with
-  slightly different column names. The app maps the names to one set, keeps the
-  columns every tab has (`Titel`, `Auteur`, `Datum`, `Gender`, `Herkomst`) and
-  stacks the tabs into one table.
-- **Checks the data and tells you what it found.** Duplicate rows that appear
-  in two tabs are removed. Rows with an unreadable date, or a date before 1900
-  or in the future, are listed with their tab and sheet row, so they are easy to
-  fix in the sheet.
+- **Reads one tab.** The spreadsheet has several tabs, but the reading log lives
+  in the tab `Blad2`. The app reads only that tab and ignores the others.
+- **Checks the data and tells you what it found.** Rows with an unreadable date,
+  or a date before 1900 or in the future, are listed with their sheet row, so
+  they are easy to fix in the sheet. Rows that appear twice (same title, author
+  and date) are reported but kept.
 - **Plots reading over time.** The *Grafieken* page shows books per month across
   all years as lines, grouped by author gender or author origin (`Herkomst`),
   with a dashed line for the total.
@@ -27,16 +25,16 @@ The interface is in Dutch, because the reading log is.
 
 ```
 Google Sheet ──► GoogleSheetsConnector ──► combine_tabs ──► plot_data ──► Streamlit pages
- (one tab        (OAuth, read-only,        (common columns,  (monthly      Gegevens, Grafieken
-  per year)       every tab as raw data)    dates, checks)    counts)
+ (tab Blad2)     (OAuth, read-only,        (column names,    (monthly      Gegevens, Grafieken
+                  raw tab)                  dates, checks)    counts)
 ```
 
 | Path | Role |
 |---|---|
 | `app.py` | Streamlit entry point: source selection, sign-in callback, data page, navigation |
-| `src/google_sheets_connector.py` | Google OAuth (read-only) and reading the worksheets |
+| `src/google_sheets_connector.py` | Google OAuth (read-only) and reading a worksheet |
 | `src/excel_connector.py` | Excel upload connector |
-| `src/reading_log.py` | Combines the tabs: column mapping, date parsing, data checks |
+| `src/reading_log.py` | Cleans the tab: column names, date parsing, data checks |
 | `src/plot_data.py` | Aggregations behind the charts (pure pandas) |
 | `src/plots_page.py` | The *Grafieken* page (Altair charts) |
 | `tests/` | Unit, integration and property-based tests |
@@ -109,8 +107,9 @@ All dependencies are pinned to exact versions in `requirements.txt`.
 
 ## Expected sheet layout
 
-Each tab needs a header row. Dates use day-month-year (`26-6-2011`). The column
-names the app recognizes (case does not matter):
+The tab `Blad2` needs a header row. Dates use day-month-year (`26-6-2011`). The
+app renames these columns (case does not matter) and keeps all other columns
+as they are:
 
 | Used as | Accepted headers |
 |---|---|
@@ -120,8 +119,7 @@ names the app recognizes (case does not matter):
 | `Gender` | Gender, Gender auteur (`m` or `v`) |
 | `Herkomst` | Herkomst, Herkomst auteur |
 
-Columns that are not in every tab, such as `Notitie`, are left out of the
-combined table. The app says so when such a column contains data.
+The tab name is set by `SHEET_TAB` in `app.py`.
 
 ## Possible next steps
 

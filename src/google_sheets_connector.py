@@ -314,50 +314,6 @@ class GoogleSheetsConnector:
 
         return _rows_to_dataframe(rows)
 
-    def load_all_worksheets(
-        self, spreadsheet_ref: Optional[str] = None
-    ) -> "dict[str, pandas.DataFrame]":
-        """Read every worksheet of the referenced spreadsheet, unmodified.
-
-        Returns a mapping of worksheet title to raw DataFrame (first row as
-        header), in the order the tabs appear in the sheet. Error behavior
-        matches :meth:`load`.
-        """
-        if spreadsheet_ref is not None:
-            self._spreadsheet_ref = self._validate_ref(spreadsheet_ref)
-        if (
-            self._credentials is None
-            or READ_ONLY_SHEETS_SCOPE not in self._granted_scopes
-        ):
-            raise ConnectorError(
-                "Verbind je Google-account om door te gaan. Deze app vraagt alleen-lezen toegang tot je Google Sheets en niets meer.",
-                source=_SOURCE,
-            )
-        ref = (self._spreadsheet_ref or "").strip()
-        if not ref:
-            raise ConnectorError(
-                "Vul een link of ID van een Google Sheet in om te laden.", source=_SOURCE
-            )
-        client = self._get_client()
-        spreadsheet = self._open_spreadsheet(client, ref)
-        try:
-            worksheets = list(spreadsheet.worksheets())
-        except Exception as exc:
-            if _is_transient_error(exc):
-                raise ConnectorError(
-                    "Het sheet kon nu niet worden gelezen. Probeer het opnieuw.",
-                    source=_SOURCE,
-                ) from exc
-            raise ConnectorError(
-                "Dat Google Sheet kon niet worden gelezen. Controleer de link of het ID en of het ingelogde account toegang heeft.",
-                source=_SOURCE,
-            ) from exc
-        result: "dict[str, pandas.DataFrame]" = {}
-        for ws in worksheets:
-            title = str(getattr(ws, "title", f"tab {len(result) + 1}"))
-            result[title] = _rows_to_dataframe(self._read_values(ws))
-        return result
-
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------

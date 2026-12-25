@@ -51,10 +51,12 @@ def test_blank_rows_dropped_and_empty_tab_skipped():
     assert any("Leeg" in w for w in warnings)
 
 
-def test_duplicates_across_tabs_are_removed_and_reported():
-    df, warnings = combine_tabs({"a": _year(), "b": _year()})
-    assert len(df) == 1
-    assert any("dubbele" in w for w in warnings)
+def test_duplicates_are_reported_not_removed():
+    y = _year()
+    y.loc[1] = y.loc[0]
+    df, warnings = combine_tabs({"Blad2": y})
+    assert len(df) == 2
+    assert any("dubbel" in w for w in warnings)
 
 
 def test_dropped_columns_with_data_are_reported():
