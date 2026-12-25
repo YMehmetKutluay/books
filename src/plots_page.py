@@ -1,6 +1,7 @@
 """The 'Grafieken' page of the dashboard."""
 from __future__ import annotations
 
+import itertools
 from typing import List
 
 import altair as alt
@@ -22,7 +23,11 @@ from src.plot_data import (
 
 GENDER_COLORS = {"Vrouw": "#d6604d", "Man": "#4393c3"}
 GREY = "#bdbdbd"
-PALETTE = ["#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d", "#1f78b4"]
+PALETTE = [
+    "#1b9e77", "#d95f02", "#7570b3", "#e7298a", "#66a61e", "#e6ab02", "#a6761d", "#1f78b4",
+    "#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f", "#edc948", "#b07aa1", "#ff9da7",
+    "#9c755f", "#bab0ac", "#8cd17d", "#b6992d", "#499894", "#d37295", "#86bcb6", "#fabfd2",
+]
 
 GROUPINGS = {"Geslacht auteur": GENDER_COLUMN, "Herkomst auteur": ORIGIN_COLUMN}
 DEFAULT_ORIGINS = 3  # most frequent origins preselected
@@ -31,7 +36,7 @@ DEFAULT_ORIGINS = 3  # most frequent origins preselected
 def group_colors(order: List[str], by: str) -> List[str]:
     """One color per group, in ``order``. 'Onbekend' is grey."""
     colors = []
-    palette = iter(PALETTE * 4)
+    palette = itertools.cycle(PALETTE)  # repeats if there are more groups than colors
     for name in order:
         if name == UNKNOWN:
             colors.append(GREY)

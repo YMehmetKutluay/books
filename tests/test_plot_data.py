@@ -85,3 +85,12 @@ def test_empty_and_unknown_grouping():
 def test_dates_displayed_as_iso():
     out = format_dates_for_display(pd.DataFrame({"Datum": pd.to_datetime(["2011-06-26"]), "T": ["a"]}))
     assert out["Datum"].iloc[0] == "2011-06-26"
+
+
+def test_group_colors_handles_more_groups_than_palette_colors():
+    from src.plots_page import PALETTE, group_colors
+
+    names = [f"Herkomst {i}" for i in range(len(PALETTE) * 3 + 5)]
+    colors = group_colors(names, "Herkomst")
+    assert len(colors) == len(names)
+    assert colors[0] == colors[len(PALETTE)]  # cycles instead of failing
